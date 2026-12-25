@@ -5,7 +5,7 @@
 
 #define AppName "NetEmu"
 #ifndef AppVersion
-  #define AppVersion "0.13.0"
+  #define AppVersion "0.14.0"
 #endif
 
 [Setup]

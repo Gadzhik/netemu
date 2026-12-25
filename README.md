@@ -29,6 +29,9 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.14** (packet analyzer): the analyzer now decodes IGMP, MLD and VXLAN. A captured VXLAN packet
+  is expanded into its outer IP/UDP layers and the tunnelled inner frame; a saved `.pcap` carries real IGMP
+  and VXLAN headers that open correctly in Wireshark.
 - **New in 0.13** (IPv6 multicast): MLD membership, MLD snooping on the switch and PIM6-style routing
   (`ipv6 multicast-routing`) — the IPv6 counterpart of IGMP/PIM. A new lab-check type `mcast` verifies a
   stream reaches a receiver, and ready-made lab **39 "Multicast: routing group traffic"** uses it.

@@ -171,3 +171,16 @@ def test_multicast_lab_resource_loads():
     t = persistence.topology_from_dict(data, Topology())
     assert t.lab is not None
     assert [c.kind for c in t.lab.checks] == ["mcast", "mcast"]
+
+
+def test_igmp_decodes_in_analyzer():
+    from netemu.core.packets import EthernetFrame, IPv4Packet, IgmpPacket, PROTO_IGMP
+    from netemu.core.addresses import MacAddress
+    from netemu.core import pcap
+    pkt = IPv4Packet(IPv4Address("10.0.0.5"), IPv4Address(GROUP), 1,
+                     IgmpPacket("report", IPv4Address(GROUP)), protocol=PROTO_IGMP)
+    f = EthernetFrame(MacAddress(1), MacAddress(2), "IPv4", pkt)
+    assert f.protocol == "IGMP"
+    titles = [t for t, _ in f.layers()]
+    assert "IGMP" in titles
+    assert len(pcap.frame_bytes(f)) >= 42          # Ethernet + IPv4 + IGMP, no crash

@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.13.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.14.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -318,6 +318,13 @@ python -m venv .venv
     lab **39** (`tools/labs_multicast.py`, `make_labs.py` wired in). Tests `tests/test_multicast6.py` +
     `mcast`/lab tests in `test_multicast.py`. Docs `docs/*/multicast.md` gained MLD/PIM6 + lab sections.
     Simplified like IPv4: MLD queriers, membership timers and real PIM6 packets are not modelled.
+18. **0.14.0, packet-analyzer decode of VXLAN / IGMP / MLD**: `packets.IgmpPacket` got `label = "IGMP"`
+    (so the analyzer's protocol column and display filter recognise it) and a clearer `layer_lines`
+    (IGMP type codes). `VxlanPacket.summary`/`layer_lines` now show the inner frame, and
+    `EthernetFrame.layers()` recurses into a tunnelled VXLAN frame, prefixing its layers with "Inner ".
+    `EthernetFrame._label` maps ICMPv6 types 130/131/132 to "MLD". `core/pcap.py` now writes a real IGMP
+    v2 message (type/checksum/group) and a real 8-byte VXLAN header + the encapsulated inner frame, so a
+    saved .pcap decodes in Wireshark. Tests: analyzer-decode cases in `test_multicast.py`/`test_vxlan.py`.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

@@ -31,10 +31,14 @@ class IgmpPacket:
     """IGMP membership management: a host report/leave or a router query."""
     kind: str                      # "report" | "leave" | "query"
     group: Any = None              # IPv4Address of the group (None = general query)
+    label = "IGMP"
+
+    _TYPES = {"query": "0x11 Membership Query", "report": "0x16 Membership Report",
+              "leave": "0x17 Leave Group"}
 
     def layer_lines(self) -> list[str]:
         g = self.group if self.group is not None else "all groups"
-        return [f"IGMP {self.kind}", f"Group: {g}"]
+        return [f"Type: {self._TYPES.get(self.kind, self.kind)}", f"Group address: {g}"]
 
     def summary(self) -> str:
         return f"IGMP {self.kind} {self.group if self.group is not None else ''}".rstrip()
@@ -132,11 +136,19 @@ class VxlanPacket:
     label = "VXLAN"
 
     def summary(self) -> str:
-        return f"VXLAN VNI {self.vni}"
+        inner = ""
+        if self.frame is not None and hasattr(self.frame, "summary"):
+            inner = f" ({self.frame.summary()})"
+        return f"VXLAN VNI {self.vni}{inner}"
 
     def layer_lines(self) -> list[str]:
-        inner = getattr(self.frame, "src", "?")
-        return [f"VNI: {self.vni}", f"Inner source MAC: {inner}"]
+        f = self.frame
+        lines = [f"VNI: {self.vni}", "Flags: 0x08 (I, VNI valid)"]
+        if f is not None:
+            lines += [f"Inner source MAC: {getattr(f, 'src', '?')}",
+                      f"Inner destination MAC: {getattr(f, 'dst', '?')}",
+                      f"Inner EtherType: {getattr(f, 'ethertype', '?')}"]
+        return lines
 
 
 def app_label(l4) -> str:
@@ -209,6 +221,8 @@ class EthernetFrame:
                 return inner.label
         if self.ethertype == "IPv6":
             inner = getattr(self.payload, "payload", None)
+            if getattr(inner, "type", None) in (130, 131, 132):
+                return "MLD"
             return "NDP" if getattr(inner, "is_ndp", False) else "ICMPv6"
         if self.ethertype == "LACP":
             return getattr(self.payload, "label", "LACP")
@@ -268,6 +282,9 @@ class EthernetFrame:
                 out.append(("Layer 4: " + ("TCP" if isinstance(l4, TcpSegment) else "UDP"), l4.layer_lines()))
                 if hasattr(l4.data, "layer_lines"):
                     out.append((app_label(l4), l4.data.layer_lines()))
+                if isinstance(l4.data, VxlanPacket) and l4.data.frame is not None:
+                    for title, lines in l4.data.frame.layers():      # decode the tunnelled frame
+                        out.append(("Inner " + title, lines))
         elif self.ethertype == "IPv6" and hasattr(p, "hlim"):
             out.append(("Layer 3: IPv6", p.layer_lines()))
             if hasattr(p.payload, "layer_lines"):

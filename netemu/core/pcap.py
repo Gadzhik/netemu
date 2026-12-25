@@ -10,8 +10,8 @@ from __future__ import annotations
 import struct
 import time
 
-from .packets import (ETH_ARP, ETH_IPV4, ArpPacket, EthernetFrame, IcmpPacket, IPv4Packet, OspfPacket, TcpSegment,
-                      UdpDatagram)
+from .packets import (ETH_ARP, ETH_IPV4, ArpPacket, EthernetFrame, IcmpPacket, IgmpPacket, IPv4Packet, OspfPacket,
+                      TcpSegment, UdpDatagram, VxlanPacket)
 
 ETHERTYPES = {ETH_IPV4: 0x0800, ETH_ARP: 0x0806, "IPv6": 0x86DD, "MPLS": 0x8847, "EAPOL": 0x888E, "LACP": 0x8809}
 LOCAL_ETHERTYPE = 0x88B5            # IEEE "local experimental" for the rest
@@ -48,8 +48,17 @@ def _l4(pkt) -> tuple[int, bytes]:
         hdr = struct.pack("!BBHHH", p.type, p.code, 0, p.ident & 0xFFFF, p.seq & 0xFFFF)
         cs = _checksum(hdr + body)
         return 1, struct.pack("!BBHHH", p.type, p.code, cs, p.ident & 0xFFFF, p.seq & 0xFFFF) + body
+    if isinstance(p, IgmpPacket):
+        type_ = {"query": 0x11, "report": 0x16, "leave": 0x17}.get(p.kind, 0x16)
+        grp = p.group.packed if p.group is not None else b"\0\0\0\0"
+        cs = _checksum(struct.pack("!BBH", type_, 0, 0) + grp)
+        return 2, struct.pack("!BBH", type_, 0, cs) + grp
     if isinstance(p, UdpDatagram):
-        data = _text(p.data)
+        if isinstance(p.data, VxlanPacket):                       # real VXLAN: 8-byte header + inner frame
+            vh = struct.pack("!I", 0x08000000) + struct.pack("!I", (int(p.data.vni) & 0xFFFFFF) << 8)
+            data = vh + (frame_bytes(p.data.frame) if p.data.frame is not None else b"")
+        else:
+            data = _text(p.data)
         return 17, struct.pack("!HHHH", p.sport & 0xFFFF, p.dport & 0xFFFF, 8 + len(data), 0) + data
     if isinstance(p, TcpSegment):
         flags = 0

@@ -144,3 +144,19 @@ def test_vxlan_survives_save_load():
     a2 = t2.devices[a.id]
     t2.engine.run(max_time=31_000)
     assert ping(a2, "192.168.50.2")                        # overlay works after reload
+
+
+def test_vxlan_decodes_inner_frame_in_analyzer():
+    from netemu.core.packets import EthernetFrame, IPv4Packet, UdpDatagram, VxlanPacket, VXLAN_PORT
+    from netemu.core.addresses import MacAddress
+    from netemu.core import pcap
+    inner = EthernetFrame(MacAddress(0xAA), MacAddress(0xBB), "IPv4",
+                          IPv4Packet(IPv4Address("192.168.1.1"), IPv4Address("192.168.1.2"), 64, None))
+    vx = VxlanPacket(5000, inner)
+    outer = IPv4Packet(IPv4Address("10.0.0.1"), IPv4Address("10.0.0.2"), 64,
+                       UdpDatagram(40000, VXLAN_PORT, vx), protocol=17)
+    f = EthernetFrame(MacAddress(3), MacAddress(4), "IPv4", outer)
+    assert f.protocol == "VXLAN"
+    titles = [t for t, _ in f.layers()]
+    assert "VXLAN" in titles and any(t.startswith("Inner") for t in titles)
+    assert len(pcap.frame_bytes(f)) > 60          # real VXLAN header + inner frame encoded
