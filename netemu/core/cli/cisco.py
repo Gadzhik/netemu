@@ -891,6 +891,11 @@ class CiscoSession(TreeSession):
                                      handler=lambda s, a, n: s.show_mac_table(), hidden=True))
             if not user:
                 items += [
+                    P.kw("archive", "Configuration archive information",
+                         P.kw("config", "Configuration in the archive",
+                              P.kw("differences", "Differences from the last checkpoint",
+                                   handler=lambda s, a, n: s.show_archive_diff())),
+                         handler=lambda s, a, n: s.show_archive()),
                     P.kw("running-config", "Current operating configuration",
                          handler=lambda s, a, n: s.show_running()),
                     P.kw("startup-config", "Contents of startup configuration",
@@ -946,10 +951,17 @@ class CiscoSession(TreeSession):
                       handler=lambda s, a, n: s.clear_mac())),
         ]
         priv = [
+            P.kw("archive", "Manage archive files",
+                 P.kw("config", "Archive the current running configuration",
+                      handler=lambda s, a, n: s.archive_config())),
             P.kw("clear", "Reset functions", *clear_items),
             P.kw("configure", "Enter configuration mode",
                  P.kw("terminal", "Configure from the terminal",
                       handler=lambda s, a, n: s.enter_config()),
+                 P.kw("replace", "Replace the running config with a saved one",
+                      P.arg(P.WordArg("nvram:startup-config | flash:<file>"),
+                            "Configuration to roll back to",
+                            handler=lambda s, a, n: s.config_replace(a[0]))),
                  handler=lambda s, a, n: s.enter_config()),
             P.kw("copy", "Copy from one file to another",
                  P.kw("running-config", "Copy from current system configuration",
@@ -4592,8 +4604,33 @@ class CiscoSession(TreeSession):
 
     def write_mem(self, copy=False):
         self.device.save_startup()
+        from . import configmgmt
+        configmgmt.auto_checkpoint(self.device, "write memory")
         prefix = "Destination filename [startup-config]? \n" if copy else ""
         return prefix + "Building configuration...\n[OK]"
+
+    # -- configuration archive / rollback -------------------------------------
+    def archive_config(self):
+        from . import configmgmt
+        return configmgmt.cli_checkpoint(self.device)
+
+    def show_archive(self):
+        from . import configmgmt
+        return configmgmt.cli_list(self.device)
+
+    def show_archive_diff(self):
+        from . import configmgmt
+        return configmgmt.cli_diff(self.device, "checkpoint")
+
+    def config_replace(self, source):
+        src = (source or "").lower()
+        from . import configmgmt
+        if "startup" in src:
+            if not self.device.startup_config:
+                return "% No startup-config to replace from"
+            self.device.apply_config(dict(self.device.startup_config))
+            return "The rollback configlet from the last pass is listed below:\nTotal number of passes: 1\nRollback Done"
+        return configmgmt.cli_rollback(self.device)
 
     def erase_startup(self):
         self.device.startup_config = None

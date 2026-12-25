@@ -14,6 +14,7 @@ Help topics:
 - [DDoS attacks and defence](ddos.md)
 - [Malware: infection and defence](malware.md)
 - [L2 attacks and switch defences](l2.md)
+- [Network automation (NetOps)](automation.md)
 
 ## Quick start
 
@@ -162,6 +163,9 @@ A project file can contain a lab: a task and its checks. When such a file is ope
 | L2: ARP spoofing and DAI | intercepting traffic through ARP, Dynamic ARP Inspection |
 | L2: MAC flooding and port security | CAM overflow, eavesdropping |
 | L2: STP root takeover and BPDU Guard | hijacking the tree root |
+| Automation: configuration rollback | checkpoint and recovery after a bad edit |
+| Automation: drift from golden | golden config and spotting an unauthorized edit |
+| Automation: bulk configuration with a job | dry-run and rolling one setting out to every device |
 
 Every lab is verified when it is built: before the solution the checks fail, after it they all pass.
 
@@ -252,6 +256,10 @@ Any PC, server or IoT device can be infected with training malware (Security tab
 
 The "LAN attacker" device (palette group Attacks) runs data-link attacks with real frames: ARP spoofing (MITM), MAC flooding and STP root takeover. The defences are configured on the switch: Dynamic ARP Inspection, port security, DHCP snooping, BPDU Guard and Root Guard. Tools → LAN attacks (`Ctrl+Shift+L`) shows the interception and the defences that fired. Theory, commands and labs: [L2 attacks and switch defences](l2.md).
 
+## Network automation (NetOps)
+
+**Tools → Automation** (`Ctrl+Shift+A`) shows how networks are configured today -- not device by device, but configuration-as-data. Three tabs, all vendor neutral: **Configuration** -- checkpoints, rollback, golden config and drift, config diffs; **Jobs** -- roll a templated set of CLI commands with variables out to many devices at once, with a dry-run preview; **Data model** -- access the config by path (GET/commit), like RESTCONF/NETCONF. In the native CLI you get `archive`/`configure replace` (Cisco), `rollback` (Juniper), `compare configuration`/`rollback configuration` (Huawei). Theory, commands and labs: [Network automation](automation.md).
+
 ## Packet analyzer
 
 **Tools → Packet analyzer** (`Ctrl+Shift+W`) captures frames like Wireshark. Choose a cable or *All cables*, press **Start capture** and generate traffic. The display filter takes a protocol name (`icmp`, `arp`, `ospf`, `dhcp`, …), `ip.addr==A`, `ip.src==A`, `ip.dst==A`, `vlan==N`, joined with `and`. Selecting a row shows the headers layer by layer and a hex dump. **Save .pcap…** writes the shown packets to a libpcap file that opens in Wireshark or tcpdump.
@@ -298,6 +306,7 @@ When a lab check fails, the lab panel explains the probable cause: an interface 
 | `N` / `F` | Tools: note / frame |
 | `Ctrl+E` | Export the diagram to PNG or SVG |
 | `Ctrl+Shift+W` / `Ctrl+Shift+P` | Packet analyzer / physical view |
+| `Ctrl+Shift+A` | Automation (configs, jobs) |
 | `Ctrl+F` (in a console) | Find a command |
 | `F6` | Check the lab |
 | `Ctrl+A` | Select all |

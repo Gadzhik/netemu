@@ -18,12 +18,18 @@ VERSION = 1
 def topology_to_dict(topo: Topology) -> dict[str, Any]:
     devices = []
     for d in topo.devices.values():
-        devices.append({
+        dd = {
             "id": d.id, "model": d.model_key, "name": d.name,
             "x": round(d.x, 1), "y": round(d.y, 1), "powered": d.powered, "location": getattr(d, "location", ""),
             "pps_limit": getattr(d, "pps_limit", None),
             "config": d.to_config(), "startup": d.startup_config,
-        })
+        }
+        arch = getattr(d, "_config_archive", None)
+        if arch is not None:
+            adict = arch.to_dict()
+            if adict is not None:
+                dd["archive"] = adict
+        devices.append(dd)
     links = []
     for l in topo.links:
         if getattr(l, "wireless", False):
@@ -39,6 +45,8 @@ def topology_to_dict(topo: Topology) -> dict[str, Any]:
         data["lab"] = topo.lab.to_dict()
     if getattr(topo, "annotations", None):
         data["annotations"] = [dict(a) for a in topo.annotations]
+    if getattr(topo, "jobs", None):
+        data["jobs"] = [j.to_dict() for j in topo.jobs]
     return data
 
 
@@ -57,6 +65,9 @@ def topology_from_dict(data: dict[str, Any], topo: Topology | None = None) -> To
         dev.location = dd.get("location", "")
         if dd.get("pps_limit"):
             dev.pps_limit = dd["pps_limit"]
+        if dd.get("archive"):
+            from .automation.archive import ConfigArchive
+            dev._config_archive = ConfigArchive.from_dict(dd["archive"])
     for ld in data.get("links", []):
         a = topo.devices[ld["a"][0]].ports[ld["a"][1]]
         b = topo.devices[ld["b"][0]].ports[ld["b"][1]]
@@ -72,6 +83,9 @@ def topology_from_dict(data: dict[str, Any], topo: Topology | None = None) -> To
     from .lab import Lab
     topo.lab = Lab.from_dict(data.get("lab"))
     topo.annotations = [dict(a) for a in data.get("annotations", [])]
+    if data.get("jobs"):
+        from .automation.jobs import AutomationJob
+        topo.jobs = [AutomationJob.from_dict(j) for j in data["jobs"]]
     return topo
 
 

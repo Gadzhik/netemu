@@ -182,6 +182,10 @@ class MainWindow(QMainWindow):
         self.act_siem = self._act("Мониторинг (SIEM)", self.show_siem, "Ctrl+Shift+M")
         m.addAction(self.act_siem)
         self.siem_dock = None
+        self.act_automation = self._act("Автоматизация (конфигурации, задания)", self.show_automation,
+                                        "Ctrl+Shift+A")
+        m.addAction(self.act_automation)
+        self.automation_dock = None
 
         m = mb.addMenu(tr("&Вид"))
         self.act_labels = self._act("Подписи портов", self._toggle_labels, checkable=True)
@@ -763,6 +767,19 @@ class MainWindow(QMainWindow):
         self.malware_dock.raise_()
         return self.malware_panel
 
+    def show_automation(self):
+        from .automation_panel import AutomationPanel
+        if self.automation_dock is None:
+            self.automation_panel = AutomationPanel(self)
+            self.automation_dock = QDockWidget(tr("Автоматизация"), self)
+            self.automation_dock.setObjectName("automation")
+            self.automation_dock.setWidget(self.automation_panel)
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.automation_dock)
+        self.automation_panel.refresh()
+        self.automation_dock.show()
+        self.automation_dock.raise_()
+        return self.automation_panel
+
     def show_physical(self):
         from .physical_panel import PhysicalPanel
         if self.physical_dock is None:
@@ -1037,6 +1054,8 @@ class MainWindow(QMainWindow):
             self.l2_panel.shutdown()
         if getattr(self, "siem_dock", None) is not None:
             self.siem_panel.shutdown()
+        if getattr(self, "automation_dock", None) is not None:
+            self.automation_panel.shutdown()
         self.close_dialogs()
         self.ctl.shutdown()
         self.scene.dispose()

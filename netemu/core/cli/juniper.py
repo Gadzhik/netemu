@@ -728,8 +728,8 @@ class JunosSession(TreeSession):
             P.kw("exit", "Exit from this level", handler=lambda s, a, n: s.exit_config()),
             P.kw("quit", "Quit from this level", handler=lambda s, a, n: s.exit_config()),
             P.kw("rollback", "Roll back to previous committed configuration",
-                 P.arg(P.NumArg(0, 49), "", handler=lambda s, a, n: s.rollback()),
-                 handler=lambda s, a, n: s.rollback()),
+                 P.arg(P.NumArg(0, 49), "", handler=lambda s, a, n: s.rollback(a[0])),
+                 handler=lambda s, a, n: s.rollback(0)),
             P.kw("run", "Run an operational-mode command",
                  P.arg(P.LineArg(), "", handler=lambda s, a, n: s.run_in_mode("oper", a[0]))),
             P.kw("set", "Set a parameter", *cfg_paths(False)),
@@ -758,8 +758,18 @@ class JunosSession(TreeSession):
         self.mode = "oper"
         return msg + "Exiting configuration mode"
 
-    def rollback(self):
-        self.candidate = copy.deepcopy(self.device.to_config())
+    def rollback(self, n: int = 0):
+        """``rollback 0`` discards uncommitted edits; ``rollback N`` (N>=1)
+        loads the Nth previous committed configuration into the candidate
+        (take effect on the next ``commit``), from the config archive."""
+        if not n:
+            self.candidate = copy.deepcopy(self.device.to_config())
+            return "load complete"
+        from ..automation import archive as _arch
+        cfg = _arch.device_archive(self.device).get(-(int(n) + 1))
+        if cfg is None:
+            return f"error: no such rollback revision: {n}"
+        self.candidate = copy.deepcopy(cfg)
         return "load complete"
 
     def _icfg(self, port) -> dict:
@@ -2415,6 +2425,8 @@ class JunosSession(TreeSession):
         self.device.apply_config(cfg)
         self.candidate = copy.deepcopy(self.device.to_config())
         self.device.save_startup()  # Junos commits are persistent
+        from . import configmgmt
+        configmgmt.auto_checkpoint(self.device, "commit")
         self.device.engine.emit("device_changed", self.device)
         if and_quit:
             self.mode = "oper"

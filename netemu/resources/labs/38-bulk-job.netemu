@@ -1,0 +1,465 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "f21495664def",
+   "model": "cisco-2911",
+   "name": "EDGE",
+   "x": 400,
+   "y": 60,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "203.0.113.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.0.0.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": [
+     {
+      "network": "192.168.1.0/24",
+      "next_hop": "10.0.0.11",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "192.168.2.0/24",
+      "next_hop": "10.0.0.12",
+      "interface": null,
+      "distance": 1
+     }
+    ]
+   },
+   "startup": null
+  },
+  {
+   "id": "2f24b8734f1a",
+   "model": "cisco-2960",
+   "name": "SW1",
+   "x": 400,
+   "y": 200,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Switch",
+    "interfaces": {
+     "FastEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/3": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/4": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/5": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/6": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/7": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/8": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/9": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/10": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/11": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/12": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/13": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/14": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/15": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/16": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/17": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/18": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/19": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/20": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/21": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/22": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/23": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/24": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     }
+    }
+   },
+   "startup": null
+  },
+  {
+   "id": "6fb41407fb1f",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 200,
+   "y": 320,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "192.168.1.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.0.0.11/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "startup": null
+  },
+  {
+   "id": "0f7137d3a593",
+   "model": "cisco-2911",
+   "name": "R2",
+   "x": 600,
+   "y": 320,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "192.168.2.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.0.0.12/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "startup": null
+  },
+  {
+   "id": "37e7a511cb0f",
+   "model": "server",
+   "name": "Server",
+   "x": 650,
+   "y": 60,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Server",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "203.0.113.9/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "203.0.113.1",
+    "dns": null,
+    "services": {
+     "dhcp": {
+      "enabled": false,
+      "pools": [],
+      "excluded": [],
+      "interfaces": null
+     },
+     "dns": {
+      "enabled": false,
+      "records": {}
+     },
+     "http": {
+      "enabled": true,
+      "pages": {}
+     },
+     "syslog": {
+      "enabled": true
+     },
+     "ntp": {
+      "enabled": true
+     },
+     "aaa": {
+      "radius": false,
+      "tacacs": false,
+      "secret": "netemu",
+      "users": {}
+     },
+     "files": {
+      "tftp": true,
+      "ftp": true,
+      "mail": false,
+      "domain": "netemu.lab",
+      "files": {},
+      "ftp_users": {
+       "cisco": "cisco"
+      },
+      "mail_users": {},
+      "mailboxes": {}
+     },
+     "iot": {
+      "enabled": false,
+      "rules": []
+     }
+    }
+   },
+   "startup": null
+  },
+  {
+   "id": "574c3f988b49",
+   "model": "pc",
+   "name": "PC1",
+   "x": 120,
+   "y": 460,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "PC1",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "192.168.1.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "192.168.1.1",
+    "dns": null
+   },
+   "startup": null
+  },
+  {
+   "id": "a63046365201",
+   "model": "pc",
+   "name": "PC2",
+   "x": 520,
+   "y": 460,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "PC2",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "192.168.2.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "192.168.2.1",
+    "dns": null
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "f21495664def",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "2f24b8734f1a",
+    "FastEthernet0/24"
+   ]
+  },
+  {
+   "a": [
+    "6fb41407fb1f",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "2f24b8734f1a",
+    "FastEthernet0/1"
+   ]
+  },
+  {
+   "a": [
+    "0f7137d3a593",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "2f24b8734f1a",
+    "FastEthernet0/2"
+   ]
+  },
+  {
+   "a": [
+    "f21495664def",
+    "GigabitEthernet0/0"
+   ],
+   "b": [
+    "37e7a511cb0f",
+    "FastEthernet0"
+   ]
+  },
+  {
+   "a": [
+    "574c3f988b49",
+    "FastEthernet0"
+   ],
+   "b": [
+    "6fb41407fb1f",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "a63046365201",
+    "FastEthernet0"
+   ],
+   "b": [
+    "0f7137d3a593",
+    "GigabitEthernet0/0"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "Автоматизация: массовая настройка заданием",
+  "text": "**Массовая настройка одним заданием.** Два филиальных маршрутизатора R1 и R2 подключены к пограничному EDGE (сеть 10.0.0.0/24), за которым сервер 203.0.113.9. На R1 и R2 нет маршрута по умолчанию, поэтому PC1 и PC2 не видят сервер. Настраивать каждый вручную — лишний труд; раскатаем одну настройку сразу на оба.\n\n1. Откройте **«Инструменты → Автоматизация»** (`Ctrl+Shift+A`), вкладка **«Задания»**.\n2. Цели: `R1, R2` (или `category:router` — EDGE уже настроен, лишний маршрут ему не помешает). Шаблон одной строкой: `ip route 0.0.0.0 0.0.0.0 10.0.0.1` (с нужными `enable`/`configure terminal`/`end`).\n3. Нажмите **«Dry-run»** — посмотрите, что бы изменилось, ничего не трогая. Затем **«Применить»**.\n4. Проверьте, что PC1 и PC2 видят сервер 203.0.113.9.\n\nПочему dry-run важен перед раскаткой на реальную сеть?",
+  "checks": [
+   "ping PC1 203.0.113.9 | PC1 видит сервер через EDGE",
+   "ping PC2 203.0.113.9 | PC2 видит сервер через EDGE"
+  ],
+  "translations": {
+   "en": {
+    "title": "Automation: bulk configuration with a job",
+    "text": "**Bulk configuration with one job.** Two branch routers R1 and R2 connect to the EDGE router (the 10.0.0.0/24 network) behind which sits server 203.0.113.9. R1 and R2 have no default route, so PC1 and PC2 cannot reach the server. Configuring each by hand is wasted effort; roll one setting out to both at once.\n\n1. Open **Tools → Automation** (`Ctrl+Shift+A`), the **Jobs** tab.\n2. Targets: `R1, R2` (or `category:router` -- EDGE is already configured and an extra route does no harm). One-line template: `ip route 0.0.0.0 0.0.0.0 10.0.0.1` (with the needed `enable`/`configure terminal`/`end`).\n3. Click **\"Dry-run\"** to preview what would change without touching anything. Then **\"Apply\"**.\n4. Check that PC1 and PC2 can reach server 203.0.113.9.\n\nWhy is a dry-run important before rolling out to a real network?",
+    "checks": [
+     "PC1 reaches the server through EDGE",
+     "PC2 reaches the server through EDGE"
+    ]
+   }
+  },
+  "solution": "Один шаблон `ip route 0.0.0.0 0.0.0.0 10.0.0.1` раскатывается на R1 и R2 одним заданием; dry-run показывает результат заранее.",
+  "script": {
+   "R1": "enable\nconfigure terminal\nip route 0.0.0.0 0.0.0.0 10.0.0.1\nend",
+   "R2": "enable\nconfigure terminal\nip route 0.0.0.0 0.0.0.0 10.0.0.1\nend"
+  }
+ }
+}

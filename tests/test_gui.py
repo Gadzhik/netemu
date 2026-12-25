@@ -443,7 +443,7 @@ def test_help_window_shows_guide_and_vendor_pages(qtbot, win, monkeypatch):
     win.act_help.trigger()
     h = win._help
     assert h.isVisible() and "NetEmu" in h.text()
-    assert h.topics.count() == 11
+    assert h.topics.count() == 12
     h.show_topic("mikrotik")
     assert "/ip route add" in h.text() and "/interface disable" in h.text()
     from PySide6.QtCore import QUrl
@@ -1052,3 +1052,53 @@ def test_classroom_attack_and_defend_wiring(qtbot, monkeypatch):
     atk.l2attacks = [L2Attack("arp-spoof", gateway="10.0.0.1")]
     assert set_all_attacks(t, True) == 1 and atk.l2attacks[0].running
     assert set_all_attacks(t, False) == 1 and not atk.l2attacks[0].running
+
+
+# -- automation panel ----------------------------------------------------------
+def test_automation_panel_config_and_rollback(win):
+    from PySide6.QtCore import QPointF
+    r = win.view.add_device("cisco-2911", QPointF(0, 0))
+    panel = win.show_automation()
+    panel.cfg_dev.setCurrentText(r.name)
+    panel._snapshot()                                  # checkpoint current config
+    assert panel.cfg_list.count() == 1
+    r.hostname = "DRIFTED"
+    panel.cfg_ref.setCurrentIndex(2)                   # vs last checkpoint
+    panel._show_diff()
+    assert "hostname" in panel.cfg_diff.toPlainText()
+    panel.cfg_list.setCurrentRow(0)
+    panel._rollback()
+    assert r.hostname != "DRIFTED"                     # restored from the checkpoint
+
+
+def test_automation_panel_job_dry_run_and_apply(win):
+    from PySide6.QtCore import QPointF
+    r = win.view.add_device("cisco-2911", QPointF(0, 0))
+    panel = win.show_automation()
+    panel.tabs.setCurrentIndex(1)
+    panel.job_combo.setEditText("rename")
+    panel.job_targets.setText("category:router")
+    panel.job_template.setPlainText("enable\nconfigure terminal\nhostname {{hn}}\nend")
+    panel._sync_vars()
+    panel.job_vars.item(0, 1).setText("JOBNAME")
+    panel._run_job(dry=True)
+    assert "changed" in panel.job_out.toPlainText().lower()
+    assert r.hostname != "JOBNAME"                     # dry-run leaves the device alone
+    panel._run_job(dry=False)
+    assert r.hostname == "JOBNAME"
+    panel._save_job()
+    assert any(j.name == "rename" for j in win.topology.jobs)
+
+
+def test_automation_panel_data_model_commit(win):
+    from PySide6.QtCore import QPointF
+    r = win.view.add_device("cisco-2911", QPointF(0, 0))
+    panel = win.show_automation()
+    panel.tabs.setCurrentIndex(2)
+    panel.model_dev.setCurrentText(r.name)
+    panel._show_model()
+    assert "hostname" in panel.model_view.toPlainText()
+    panel.model_path.setText("hostname")
+    panel.model_value.setText('"VIAPANEL"')
+    panel._model_set()
+    assert r.hostname == "VIAPANEL"

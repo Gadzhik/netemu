@@ -381,6 +381,24 @@ return
 
 Проверка: `display traffic policy statistics`, `display nat64 session all`, `display logbuffer`, `display ntp-service status`, `display snmp-agent community`, `display ospfv3 lsdb`.
 
+## Управление конфигурацией: сохранение, сравнение, откат
+
+`save` сохраняет конфигурацию и попутно кладёт чекпойнт в архив. `compare configuration` показывает, чем текущая конфигурация отличается от сохранённой, а `rollback configuration` возвращает последнюю сохранённую конфигурацию.
+
+```
+system-view
+sysname R-CORE
+quit
+save
+system-view
+sysname R-EDGE
+quit
+compare configuration
+rollback configuration
+```
+
+Массовую настройку многих устройств одним шаблоном и откат через GUI см. в разделе [Автоматизация сети](automation.md).
+
 ## Полный список команд: маршрутизатор AR2220
 
 <!-- BEGIN GENERATED COMMANDS router -->
@@ -388,6 +406,7 @@ return
 
 | Команда | Описание |
 |---|---|
+| `compare configuration` | Compare running with saved configuration |
 | `display acl all` | All ACLs |
 | `display acl INTEGER<2000-3999>` | ACL number |
 | `display arp` | Display ARP entries |
@@ -445,6 +464,7 @@ return
 | `reset arp` | Reset ARP |
 | `reset arp all` | All ARP entries |
 | `return` | Enter the privileged mode |
+| `rollback configuration` | Roll back to the last saved configuration |
 | `save` | Save current configuration |
 | `system-view` | Enter the system view |
 | `tracert ipv6 X:X:X:X::X` | IPv6 address of the remote system |
@@ -716,6 +736,7 @@ return
 
 | Команда | Описание |
 |---|---|
+| `compare configuration` | Compare running with saved configuration |
 | `display arp` | Display ARP entries |
 | `display clock` | Clock status and configuration information |
 | `display current-configuration` | Current configuration |
@@ -766,6 +787,7 @@ return
 | `reset arp all` | All ARP entries |
 | `reset mac-address` | MAC address table |
 | `return` | Enter the privileged mode |
+| `rollback configuration` | Roll back to the last saved configuration |
 | `save` | Save current configuration |
 | `system-view` | Enter the system view |
 | `tracert ipv6 X:X:X:X::X` | IPv6 address of the remote system |

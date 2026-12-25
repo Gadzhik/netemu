@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "78e07d0f24f5",
+   "id": "a560fa7bfbab",
    "model": "cisco-2911",
    "name": "ISP-R",
    "x": 400,
@@ -35,7 +35,7 @@
    "startup": null
   },
   {
-   "id": "387f6364b2f7",
+   "id": "8371c392a72a",
    "model": "cisco-2960",
    "name": "CUST-SW",
    "x": 160,
@@ -181,7 +181,7 @@
    "startup": null
   },
   {
-   "id": "15e17ce2b93a",
+   "id": "8343622a12f4",
    "model": "botnet",
    "name": "INFECTED",
    "x": 80,
@@ -219,7 +219,7 @@
    "startup": null
   },
   {
-   "id": "4c9ba817b882",
+   "id": "9a483f6a17c1",
    "model": "pc",
    "name": "CUST-PC",
    "x": 260,
@@ -244,7 +244,7 @@
    "startup": null
   },
   {
-   "id": "981dd53d1306",
+   "id": "591d0281b58c",
    "model": "server",
    "name": "VICTIM",
    "x": 660,
@@ -316,41 +316,41 @@
  "links": [
   {
    "a": [
-    "78e07d0f24f5",
+    "a560fa7bfbab",
     "GigabitEthernet0/0"
    ],
    "b": [
-    "387f6364b2f7",
+    "8371c392a72a",
     "GigabitEthernet0/1"
    ]
   },
   {
    "a": [
-    "15e17ce2b93a",
+    "8343622a12f4",
     "FastEthernet0"
    ],
    "b": [
-    "387f6364b2f7",
+    "8371c392a72a",
     "FastEthernet0/1"
    ]
   },
   {
    "a": [
-    "4c9ba817b882",
+    "9a483f6a17c1",
     "FastEthernet0"
    ],
    "b": [
-    "387f6364b2f7",
+    "8371c392a72a",
     "FastEthernet0/2"
    ]
   },
   {
    "a": [
-    "981dd53d1306",
+    "591d0281b58c",
     "FastEthernet0"
    ],
    "b": [
-    "78e07d0f24f5",
+    "a560fa7bfbab",
     "GigabitEthernet0/1"
    ]
   }

@@ -1036,6 +1036,8 @@ class ExosSession(TreeSession):
     def save(self):
         self.device.save_startup()
         self.dirty = False
+        from . import configmgmt
+        configmgmt.auto_checkpoint(self.device, "save configuration")
         return ("The configuration file primary.cfg already exists.\n"
                 "Saving configuration on master ....... done!\nConfiguration saved to primary.cfg successfully.")
 

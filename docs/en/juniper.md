@@ -322,6 +322,22 @@ set security idp active-policy protect
 
 Status: `show security idp status`.
 
+## Configuration management: rollback
+
+Junos edits a candidate config and applies it on `commit`; every commit is archived. `rollback <N>` loads the Nth previous committed configuration into the candidate -- apply it with `commit`. `rollback 0` simply discards uncommitted edits.
+
+```
+configure
+set system host-name R-CORE
+commit
+set system host-name R-EDGE
+commit
+rollback 1
+commit and-quit
+```
+
+For bulk-configuring many devices from one template, and rollback through the GUI, see [Network automation](automation.md).
+
 ## All commands: SRX300 router
 
 <!-- BEGIN GENERATED COMMANDS router -->

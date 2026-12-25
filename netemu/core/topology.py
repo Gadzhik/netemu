@@ -13,6 +13,7 @@ class Topology:
         self.links: list[Link] = []
         self.lab = None                          # core.lab.Lab of a lab assignment, if any
         self.annotations: list[dict] = []        # canvas notes and frames
+        self.jobs: list = []                     # core.automation.AutomationJob definitions
         # canvas label follows the hostname set on routers/switches
         self._seen_hostname: dict[str, str] = {}
         self._auto_name: dict[str, str] = {}
@@ -145,3 +146,4 @@ class Topology:
             self.remove_device(dev)
         self.lab = None
         self.annotations = []
+        self.jobs = []

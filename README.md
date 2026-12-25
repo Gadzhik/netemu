@@ -29,6 +29,19 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.7** (network automation / NetOps):
+  - configuration management for every vendor: config checkpoints, rollback, a golden config with drift
+    detection and a structured config diff — in the native CLI (`archive config` / `configure replace` on
+    Cisco, `rollback` on Juniper, `compare configuration` / `rollback configuration` on Huawei) and in the
+    Automation panel for all of them;
+  - automation jobs (Ansible-lite): push a templated set of CLI commands with variables to many devices at
+    once (targets by name, `category:` or `vendor:`), with a dry-run that previews the diff on a copy of the
+    network and an idempotent apply;
+  - a RESTCONF/NETCONF-like data model: read the configuration as a tree and GET a value by path or edit a
+    candidate and commit it;
+  - Tools → Automation (`Ctrl+Shift+A`) with Configuration, Jobs and Data-model tabs; jobs and the config
+    archive are saved in the project ([guide](docs/en/automation.md));
+  - 3 new labs (36–38): configuration rollback, drift from golden, bulk configuration with a job.
 - **New in 0.6** (security training):
   - DDoS attacks of any power from a Botnet device: UDP/ICMP/SYN/HTTP floods, Slowloris, DNS/NTP
     amplification; a load monitor and red overloaded cables show where the network breaks;
@@ -260,4 +273,7 @@ of the License, or (at your option) any later version. It is distributed WITHOUT
 - Malware is a training model (four families, one vulnerability); worms scan only the addresses present in the
   topology.
 - In a collaboration session every participant runs their own simulation.
+- Automation is a training model: jobs push real CLI commands but there is no playbook language or inventory;
+  native compare/rollback commands exist for Cisco, Juniper and Huawei (Extreme and MikroTik use the panel);
+  the data model is NetEmu's vendor-neutral dict, not real YANG.
 - Linux and macOS builds are verified by CI only.

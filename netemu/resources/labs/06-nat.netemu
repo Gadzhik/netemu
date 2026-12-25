@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "94185ddcc70b",
+   "id": "4bbb809a5efd",
    "model": "internet",
    "name": "Internet",
    "x": 650,
@@ -123,7 +123,7 @@
    "startup": null
   },
   {
-   "id": "62a66261dd14",
+   "id": "bbc44f6fd5d3",
    "model": "cisco-2911",
    "name": "R1",
    "x": 400,
@@ -155,7 +155,7 @@
    "startup": null
   },
   {
-   "id": "700017bc8cc1",
+   "id": "224f6a6e4a54",
    "model": "pc",
    "name": "PC1",
    "x": 150,
@@ -183,21 +183,21 @@
  "links": [
   {
    "a": [
-    "62a66261dd14",
+    "bbc44f6fd5d3",
     "GigabitEthernet0/1"
    ],
    "b": [
-    "94185ddcc70b",
+    "4bbb809a5efd",
     "ISP0"
    ]
   },
   {
    "a": [
-    "700017bc8cc1",
+    "224f6a6e4a54",
     "FastEthernet0"
    ],
    "b": [
-    "62a66261dd14",
+    "bbc44f6fd5d3",
     "GigabitEthernet0/0"
    ]
   }

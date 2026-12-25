@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "a0a7afd4cbee",
+   "id": "a577f3321029",
    "model": "cisco-2911",
    "name": "R1",
    "x": 250,
@@ -35,7 +35,7 @@
    "startup": null
   },
   {
-   "id": "71de632c0569",
+   "id": "41de540b0dda",
    "model": "cisco-2911",
    "name": "R2",
    "x": 550,
@@ -67,7 +67,7 @@
    "startup": null
   },
   {
-   "id": "4a04cad0b4d3",
+   "id": "5579d125d1d8",
    "model": "cisco-2960",
    "name": "SW1",
    "x": 400,
@@ -213,7 +213,7 @@
    "startup": null
   },
   {
-   "id": "8d67f56f425d",
+   "id": "14be70fdf2f1",
    "model": "cisco-2960",
    "name": "SW2",
    "x": 400,
@@ -359,7 +359,7 @@
    "startup": null
   },
   {
-   "id": "2d462c264884",
+   "id": "f487ee2e91a8",
    "model": "pc",
    "name": "PC1",
    "x": 400,
@@ -384,7 +384,7 @@
    "startup": null
   },
   {
-   "id": "6921acc43f30",
+   "id": "494f93d24117",
    "model": "server",
    "name": "Server",
    "x": 650,
@@ -456,61 +456,61 @@
  "links": [
   {
    "a": [
-    "a0a7afd4cbee",
+    "a577f3321029",
     "GigabitEthernet0/0"
    ],
    "b": [
-    "4a04cad0b4d3",
+    "5579d125d1d8",
     "FastEthernet0/1"
    ]
   },
   {
    "a": [
-    "71de632c0569",
+    "41de540b0dda",
     "GigabitEthernet0/0"
    ],
    "b": [
-    "4a04cad0b4d3",
+    "5579d125d1d8",
     "FastEthernet0/2"
    ]
   },
   {
    "a": [
-    "2d462c264884",
+    "f487ee2e91a8",
     "FastEthernet0"
    ],
    "b": [
-    "4a04cad0b4d3",
+    "5579d125d1d8",
     "FastEthernet0/10"
    ]
   },
   {
    "a": [
-    "a0a7afd4cbee",
+    "a577f3321029",
     "GigabitEthernet0/1"
    ],
    "b": [
-    "8d67f56f425d",
+    "14be70fdf2f1",
     "FastEthernet0/1"
    ]
   },
   {
    "a": [
-    "71de632c0569",
+    "41de540b0dda",
     "GigabitEthernet0/1"
    ],
    "b": [
-    "8d67f56f425d",
+    "14be70fdf2f1",
     "FastEthernet0/2"
    ]
   },
   {
    "a": [
-    "6921acc43f30",
+    "494f93d24117",
     "FastEthernet0"
    ],
    "b": [
-    "8d67f56f425d",
+    "14be70fdf2f1",
     "FastEthernet0/10"
    ]
   }

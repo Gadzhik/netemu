@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "7fbcd74d9e86",
+   "id": "d131603f7c2b",
    "model": "internet",
    "name": "ISP",
    "x": 420,
@@ -123,7 +123,7 @@
    "startup": null
   },
   {
-   "id": "3d480e44d323",
+   "id": "f9d34c81bed2",
    "model": "cisco-2911",
    "name": "EDGE",
    "x": 420,
@@ -189,7 +189,7 @@
    "startup": null
   },
   {
-   "id": "b221bf127bd5",
+   "id": "60d5f6163579",
    "model": "cisco-2960",
    "name": "SW1",
    "x": 420,
@@ -335,7 +335,7 @@
    "startup": null
   },
   {
-   "id": "555247437de3",
+   "id": "80c91571fc45",
    "model": "server",
    "name": "WEB",
    "x": 300,
@@ -406,7 +406,7 @@
    "startup": null
   },
   {
-   "id": "17100a629a74",
+   "id": "7d313bbc3f69",
    "model": "pc",
    "name": "CLIENT",
    "x": 120,
@@ -431,7 +431,7 @@
    "startup": null
   },
   {
-   "id": "54b9129cdd05",
+   "id": "9e6d93299859",
    "model": "botnet",
    "name": "BOTNET",
    "x": 720,
@@ -474,51 +474,51 @@
  "links": [
   {
    "a": [
-    "3d480e44d323",
+    "f9d34c81bed2",
     "GigabitEthernet0/1"
    ],
    "b": [
-    "7fbcd74d9e86",
+    "d131603f7c2b",
     "ISP0"
    ]
   },
   {
    "a": [
-    "17100a629a74",
+    "7d313bbc3f69",
     "FastEthernet0"
    ],
    "b": [
-    "7fbcd74d9e86",
+    "d131603f7c2b",
     "ISP2"
    ]
   },
   {
    "a": [
-    "54b9129cdd05",
+    "9e6d93299859",
     "FastEthernet0"
    ],
    "b": [
-    "7fbcd74d9e86",
+    "d131603f7c2b",
     "ISP3"
    ]
   },
   {
    "a": [
-    "3d480e44d323",
+    "f9d34c81bed2",
     "GigabitEthernet0/0"
    ],
    "b": [
-    "b221bf127bd5",
+    "60d5f6163579",
     "GigabitEthernet0/1"
    ]
   },
   {
    "a": [
-    "555247437de3",
+    "80c91571fc45",
     "FastEthernet0"
    ],
    "b": [
-    "b221bf127bd5",
+    "60d5f6163579",
     "GigabitEthernet0/2"
    ]
   }

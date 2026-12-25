@@ -1,0 +1,182 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "23dfde653e16",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 400,
+   "y": 150,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "192.168.1.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": false,
+      "ip": "192.168.2.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "startup": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "192.168.1.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "192.168.2.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "archive": {
+    "checkpoints": [
+     {
+      "label": "write memory",
+      "time": "2026-12-25T19:57:28+00:00",
+      "config": {
+       "hostname": "Router",
+       "interfaces": {
+        "GigabitEthernet0/0": {
+         "admin_up": true,
+         "ip": "192.168.1.1/24",
+         "description": ""
+        },
+        "GigabitEthernet0/1": {
+         "admin_up": true,
+         "ip": "192.168.2.1/24",
+         "description": ""
+        },
+        "GigabitEthernet0/2": {
+         "admin_up": false,
+         "ip": null,
+         "description": ""
+        }
+       },
+       "static_routes": []
+      }
+     }
+    ],
+    "golden": null
+   }
+  },
+  {
+   "id": "5576cc2c851c",
+   "model": "pc",
+   "name": "PC1",
+   "x": 200,
+   "y": 350,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "PC1",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "192.168.1.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "192.168.1.1",
+    "dns": null
+   },
+   "startup": null
+  },
+  {
+   "id": "c04fc25d14db",
+   "model": "pc",
+   "name": "PC2",
+   "x": 600,
+   "y": 350,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "PC2",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "192.168.2.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "192.168.2.1",
+    "dns": null
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "5576cc2c851c",
+    "FastEthernet0"
+   ],
+   "b": [
+    "23dfde653e16",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "c04fc25d14db",
+    "FastEthernet0"
+   ],
+   "b": [
+    "23dfde653e16",
+    "GigabitEthernet0/1"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "Автоматизация: откат конфигурации",
+  "text": "**Откат конфигурации.** Сеть работала: PC1 и PC2 видели друг друга через R1. Коллега «немного поправил» конфигурацию, и связь пропала. Рабочая конфигурация сохранена (startup-config и чекпойнт в архиве).\n\n1. Откройте **«Инструменты → Автоматизация»** (`Ctrl+Shift+A`), вкладка **«Конфигурация»**. Выберите R1, сравните running с startup-config — увидите, что сломали.\n2. Верните рабочую конфигурацию: откатите R1 к сохранённому состоянию. В панели — «Откатить к выбранному», либо в CLI: `configure replace nvram:startup-config`.\n3. Убедитесь, что PC1 снова видит PC2.\n\nЧем откат удобнее, чем вспоминать и вводить команды заново?",
+  "checks": [
+   "ping PC1 192.168.2.10 | PC1 снова видит PC2",
+   "ping PC2 192.168.1.10 | PC2 снова видит PC1"
+  ],
+  "translations": {
+   "en": {
+    "title": "Automation: configuration rollback",
+    "text": "**Configuration rollback.** The network worked: PC1 and PC2 could reach each other through R1. A colleague \"tweaked\" the configuration and connectivity is gone. The working configuration is saved (startup-config and a checkpoint in the archive).\n\n1. Open **Tools → Automation** (`Ctrl+Shift+A`), the **Configuration** tab. Select R1 and compare running with startup-config to see what broke.\n2. Restore the working configuration: roll R1 back to the saved state. In the panel use \"Roll back to selected\", or in the CLI: `configure replace nvram:startup-config`.\n3. Check that PC1 can reach PC2 again.\n\nHow is a rollback easier than recalling and retyping the commands?",
+    "checks": [
+     "PC1 reaches PC2 again",
+     "PC2 reaches PC1 again"
+    ]
+   }
+  },
+  "solution": "Рабочая конфигурация сохранена в startup-config; откат (configure replace) восстанавливает её целиком.",
+  "script": {
+   "R1": "enable\nconfigure replace nvram:startup-config"
+  }
+ }
+}

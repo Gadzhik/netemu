@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.6.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.7.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -50,9 +50,9 @@ python -m venv .venv
 ## Everyday commands (all must stay green before finishing a task)
 ```bash
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
-.venv/Scripts/python -m pytest -q tests                # ~396 tests, ~10-20 s, GUI tests off screen
+.venv/Scripts/python -m pytest -q tests                # ~474 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
-.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 35 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py)
+.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 38 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
 .venv/Scripts/python tools/build.py                    # PyInstaller build -> release/ (zip; setup.exe via Inno Setup)
 ```
@@ -154,7 +154,13 @@ python -m venv .venv
   - no backslashes inside f-string expressions.
 - Nested `P.kw` trees: count parentheses carefully, mismatches were frequent.
 - The doc examples all run on **one** device in sequence, so later sections must not conflict with
-  earlier ones (use unique VLAN names and addresses).
+  earlier ones (use unique VLAN names and addresses). A config-mode example must also leave the session in
+  operational mode at the end (Junos: finish with `commit and-quit`), or the next block's operational
+  commands fail with a syntax error.
+- A router/switch **hostname change renames the device** (the canvas label follows the hostname via
+  `topology._sync_name`), so a stale device-name lookup after an automation job/commit returns `None`;
+  refill name combo boxes after applying config. Automation features are vendor-neutral: they work on the
+  `to_config()` dict and `create_cli()`, so the core (`core/automation/`) never imports Qt or a dialect.
 - Shortcut F5 is taken by simulation Play; lab check is F6.
 - `MainWindow.shutdown()` is idempotent (guarded); the collaboration session is stopped there.
 - Off-screen screenshots need fonts: `QT_QPA_FONTDIR=C:/Windows/Fonts` (`tools/screenshots.py` sets it).
@@ -228,6 +234,22 @@ python -m venv .venv
 10. **0.5.0, attack-and-defend class** (item 5): `TeacherClass.set_attacks()` broadcasts start/stop to every
     student; the student applies it with `siem.set_all_attacks()` and reports its SIEM alert count back;
     `Roster.alerts()`/`Student.status`, RosterPanel status column + attack buttons.
+11. **0.7.0, network automation (NetOps)**: `core/automation/` (no Qt), all built on the vendor-neutral
+    `to_config()` dict and `create_cli()`, so every feature works for every vendor:
+    - `configdiff.py` (`diff_config` flattens two config dicts to dotted-path leaf changes; `diff_text`);
+    - `archive.py` (`ConfigArchive` on `dev._config_archive`, max 20; `checkpoint`/`rollback`/`set_golden`/
+      `drift`; round-trips in persistence as `device["archive"]`);
+    - `jobs.py` (`AutomationJob` = template with `{{var}}` + `targets` (`name`/`category:`/`vendor:`/`*`);
+      `dry_run` on a cloned topology (like `outbreak`), `run` checkpoints then pushes via `create_cli`;
+      `_has_error` uses specific markers so Cisco syslog `%SYS-...` is not a false error; saved in
+      `topology.jobs`);
+    - `datamodel.py` (RESTCONF/NETCONF-like `get_path`/`set_path`/`delete_path`/`commit`; **dotted** paths
+      because interface names contain `/`).
+    Shared CLI in `cli/configmgmt.py`, wired native per vendor: Cisco `archive config`/`show archive`/
+    `show archive config differences`/`configure replace`; Juniper `commit` archives, `rollback <N>` from
+    history; Huawei `save`/`compare configuration`/`rollback configuration`; Extreme `save` auto-archives;
+    MikroTik via the panel. `gui/automation_panel.py` (Tools → Automation, Ctrl+Shift+A; Configuration/Jobs/
+    Data-model tabs). Docs `docs/*/automation.md` (help topic "automation"); labs 36-38 (`labs_automation.py`).
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

@@ -10,7 +10,8 @@ from PySide6.QtWidgets import QDialog, QHBoxLayout, QListWidget, QListWidgetItem
 
 from ..i18n import language, tr
 
-TOPICS = ("guide", "cisco", "mikrotik", "juniper", "huawei", "extreme", "pc", "ddos", "malware", "l2", "siem")
+TOPICS = ("guide", "cisco", "mikrotik", "juniper", "huawei", "extreme", "pc", "ddos", "malware", "l2", "siem",
+          "automation")
 
 
 def docs_dir() -> Path:

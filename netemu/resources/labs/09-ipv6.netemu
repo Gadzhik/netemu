@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "77a408df04ed",
+   "id": "245ee21557e9",
    "model": "cisco-2911",
    "name": "R1",
    "x": 400,
@@ -35,7 +35,7 @@
    "startup": null
   },
   {
-   "id": "8cd732b37141",
+   "id": "940f05bc0c3e",
    "model": "pc",
    "name": "PC1",
    "x": 200,
@@ -63,7 +63,7 @@
    "startup": null
   },
   {
-   "id": "affbf403a20a",
+   "id": "2a37aaca9761",
    "model": "pc",
    "name": "PC2",
    "x": 600,
@@ -94,21 +94,21 @@
  "links": [
   {
    "a": [
-    "8cd732b37141",
+    "940f05bc0c3e",
     "FastEthernet0"
    ],
    "b": [
-    "77a408df04ed",
+    "245ee21557e9",
     "GigabitEthernet0/0"
    ]
   },
   {
    "a": [
-    "affbf403a20a",
+    "2a37aaca9761",
     "FastEthernet0"
    ],
    "b": [
-    "77a408df04ed",
+    "245ee21557e9",
     "GigabitEthernet0/1"
    ]
   }

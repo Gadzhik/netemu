@@ -447,7 +447,9 @@ def build(fn):
     from labs_malware import EN as EN4
     from labs_l2 import EN as EN5
     from labs_siem import EN as EN6
-    en = EN.get(fname) or EN2.get(fname) or EN3.get(fname) or EN4.get(fname) or EN5.get(fname) or EN6[fname]
+    from labs_automation import EN as EN7
+    en = (EN.get(fname) or EN2.get(fname) or EN3.get(fname) or EN4.get(fname) or EN5.get(fname)
+          or EN6.get(fname) or EN7[fname])
     assert len(en["checks"]) == len(lab_obj.checks), f"{fname}: English check list does not match"
     lab_obj.translations = {"en": en}
     before = [ok for _, ok, _ in evaluate(t, lab_obj)]
@@ -472,9 +474,10 @@ if __name__ == "__main__":
     from labs_malware import LABS as MALWARE
     from labs_l2 import LABS as L2
     from labs_siem import LABS as SIEM
+    from labs_automation import LABS as AUTO
     OUT.mkdir(parents=True, exist_ok=True)
     only = sys.argv[1:]
-    for fn in LABS + MORE + DDOS + MALWARE + L2 + SIEM:
+    for fn in LABS + MORE + DDOS + MALWARE + L2 + SIEM + AUTO:
         if only and not any(o in fn.__name__ for o in only):
             continue
         name, n = build(fn)

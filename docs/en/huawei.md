@@ -381,6 +381,24 @@ Voice VLAN on a switch: `voice-vlan 20 enable` on the access port.
 
 Check: `display traffic policy statistics`, `display nat64 session all`, `display logbuffer`, `display ntp-service status`, `display snmp-agent community`, `display ospfv3 lsdb`.
 
+## Configuration management: save, compare, roll back
+
+`save` stores the configuration and also archives a checkpoint. `compare configuration` shows how the current configuration differs from the saved one, and `rollback configuration` restores the last saved configuration.
+
+```
+system-view
+sysname R-CORE
+quit
+save
+system-view
+sysname R-EDGE
+quit
+compare configuration
+rollback configuration
+```
+
+For bulk-configuring many devices from one template, and rollback through the GUI, see [Network automation](automation.md).
+
 ## All commands: AR2220 router
 
 <!-- BEGIN GENERATED COMMANDS router -->
@@ -388,6 +406,7 @@ Check: `display traffic policy statistics`, `display nat64 session all`, `displa
 
 | Command | Description |
 |---|---|
+| `compare configuration` | Compare running with saved configuration |
 | `display acl all` | All ACLs |
 | `display acl INTEGER<2000-3999>` | ACL number |
 | `display arp` | Display ARP entries |
@@ -445,6 +464,7 @@ Check: `display traffic policy statistics`, `display nat64 session all`, `displa
 | `reset arp` | Reset ARP |
 | `reset arp all` | All ARP entries |
 | `return` | Enter the privileged mode |
+| `rollback configuration` | Roll back to the last saved configuration |
 | `save` | Save current configuration |
 | `system-view` | Enter the system view |
 | `tracert ipv6 X:X:X:X::X` | IPv6 address of the remote system |
@@ -716,6 +736,7 @@ Check: `display traffic policy statistics`, `display nat64 session all`, `displa
 
 | Command | Description |
 |---|---|
+| `compare configuration` | Compare running with saved configuration |
 | `display arp` | Display ARP entries |
 | `display clock` | Clock status and configuration information |
 | `display current-configuration` | Current configuration |
@@ -766,6 +787,7 @@ Check: `display traffic policy statistics`, `display nat64 session all`, `displa
 | `reset arp all` | All ARP entries |
 | `reset mac-address` | MAC address table |
 | `return` | Enter the privileged mode |
+| `rollback configuration` | Roll back to the last saved configuration |
 | `save` | Save current configuration |
 | `system-view` | Enter the system view |
 | `tracert ipv6 X:X:X:X::X` | IPv6 address of the remote system |

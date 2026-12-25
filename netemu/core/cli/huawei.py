@@ -583,13 +583,19 @@ class HuaweiSession(TreeSession):
                      handler=lambda s, a, n: s.quit())
         return_ = P.kw("return", "Enter the privileged mode", handler=lambda s, a, n: s.ctrl_z() or None)
         save = P.kw("save", "Save current configuration", handler=lambda s, a, n: s.save())
+        compare = P.kw("compare", "Compare function",
+                       P.kw("configuration", "Compare running with saved configuration",
+                            handler=lambda s, a, n: s.compare_cfg()))
+        rollback = P.kw("rollback", "Roll back the configuration",
+                        P.kw("configuration", "Roll back to the last saved configuration",
+                             handler=lambda s, a, n: s.rollback_cfg()))
         reset = P.kw("reset", "Reset operation",
                      *([P.kw("arp", "Reset ARP", P.kw("all", "All ARP entries",
                                                          handler=lambda s, a, n: s.reset_arp()),
                              handler=lambda s, a, n: s.reset_arp())] + ([] if self.is_router else [
                          P.kw("mac-address", "MAC address table",
                               handler=lambda s, a, n: s.device.clear_mac_table())])))
-        user = [display, ping, quit_, reset, return_, save,
+        user = [compare, display, ping, quit_, reset, return_, rollback, save,
                 P.kw("system-view", "Enter the system view", handler=lambda s, a, n: s.system_view()),
                 tracert]
         interface = P.kw("interface", "Specify the interface configuration view",
@@ -2557,11 +2563,23 @@ class HuaweiSession(TreeSession):
 
     def save(self):
         self.device.save_startup()
+        from . import configmgmt
+        configmgmt.auto_checkpoint(self.device, "save")
         return ("The current configuration will be written to the device.\n"
                 "Are you sure to continue? (y/n)[n]:y\n"
                 "It will take several minutes to save configuration file, please wait.......\n"
                 "Configuration file had been saved successfully\n"
                 "Note: The configuration file will take effect after being activated")
+
+    def compare_cfg(self):
+        from . import configmgmt
+        if not self.device.startup_config:
+            return "Warning: The saved configuration file does not exist."
+        return configmgmt.cli_diff(self.device, "startup")
+
+    def rollback_cfg(self):
+        from . import configmgmt
+        return configmgmt.cli_rollback(self.device)
 
     def reset_arp(self):
         self.device.arp.clear()

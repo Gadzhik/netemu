@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "1c60e3629d78",
+   "id": "8572d91a05b3",
    "model": "cisco-2960",
    "name": "SW1",
    "x": 400,
@@ -149,7 +149,7 @@
    "startup": null
   },
   {
-   "id": "9d2477abaaa4",
+   "id": "89ce17d7c041",
    "model": "cisco-2960",
    "name": "SW2",
    "x": 220,
@@ -302,7 +302,7 @@
    "startup": null
   },
   {
-   "id": "4ed114cdeb5f",
+   "id": "43846358c36e",
    "model": "cisco-2960",
    "name": "SW3",
    "x": 580,
@@ -448,7 +448,7 @@
    "startup": null
   },
   {
-   "id": "2ff43e8297b2",
+   "id": "b66cfddc50a8",
    "model": "pc",
    "name": "PC1",
    "x": 120,
@@ -473,7 +473,7 @@
    "startup": null
   },
   {
-   "id": "e3a15c270874",
+   "id": "6b9cf5155f7d",
    "model": "pc",
    "name": "PC2",
    "x": 680,
@@ -501,51 +501,51 @@
  "links": [
   {
    "a": [
-    "1c60e3629d78",
+    "8572d91a05b3",
     "FastEthernet0/1"
    ],
    "b": [
-    "9d2477abaaa4",
-    "FastEthernet0/1"
-   ]
-  },
-  {
-   "a": [
-    "1c60e3629d78",
-    "FastEthernet0/2"
-   ],
-   "b": [
-    "4ed114cdeb5f",
+    "89ce17d7c041",
     "FastEthernet0/1"
    ]
   },
   {
    "a": [
-    "9d2477abaaa4",
+    "8572d91a05b3",
     "FastEthernet0/2"
    ],
    "b": [
-    "4ed114cdeb5f",
+    "43846358c36e",
+    "FastEthernet0/1"
+   ]
+  },
+  {
+   "a": [
+    "89ce17d7c041",
+    "FastEthernet0/2"
+   ],
+   "b": [
+    "43846358c36e",
     "FastEthernet0/2"
    ]
   },
   {
    "a": [
-    "2ff43e8297b2",
+    "b66cfddc50a8",
     "FastEthernet0"
    ],
    "b": [
-    "9d2477abaaa4",
+    "89ce17d7c041",
     "FastEthernet0/10"
    ]
   },
   {
    "a": [
-    "e3a15c270874",
+    "6b9cf5155f7d",
     "FastEthernet0"
    ],
    "b": [
-    "4ed114cdeb5f",
+    "43846358c36e",
     "FastEthernet0/10"
    ]
   }

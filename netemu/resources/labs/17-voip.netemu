@@ -3,7 +3,7 @@
  "version": 1,
  "devices": [
   {
-   "id": "798f07ce6fbe",
+   "id": "297f29776ed3",
    "model": "cisco-2911",
    "name": "R1",
    "x": 400,
@@ -44,7 +44,7 @@
    "startup": null
   },
   {
-   "id": "efcf1d2c1a92",
+   "id": "4668c223b291",
    "model": "cisco-2960",
    "name": "SW1",
    "x": 400,
@@ -210,7 +210,7 @@
    "startup": null
   },
   {
-   "id": "3061286725b7",
+   "id": "41aa7333854a",
    "model": "ip-phone",
    "name": "Phone1",
    "x": 250,
@@ -239,7 +239,7 @@
    "startup": null
   },
   {
-   "id": "bca5e15f2328",
+   "id": "13ec97403f78",
    "model": "ip-phone",
    "name": "Phone2",
    "x": 550,
@@ -271,31 +271,31 @@
  "links": [
   {
    "a": [
-    "798f07ce6fbe",
+    "297f29776ed3",
     "GigabitEthernet0/0"
    ],
    "b": [
-    "efcf1d2c1a92",
+    "4668c223b291",
     "FastEthernet0/24"
    ]
   },
   {
    "a": [
-    "3061286725b7",
+    "41aa7333854a",
     "Switch"
    ],
    "b": [
-    "efcf1d2c1a92",
+    "4668c223b291",
     "FastEthernet0/1"
    ]
   },
   {
    "a": [
-    "bca5e15f2328",
+    "13ec97403f78",
     "Switch"
    ],
    "b": [
-    "efcf1d2c1a92",
+    "4668c223b291",
     "FastEthernet0/2"
    ]
   }

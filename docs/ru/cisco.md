@@ -567,6 +567,26 @@ end
 show ip ips statistics
 ```
 
+## Управление конфигурацией: архив, откат, сравнение
+
+Чтобы не потерять рабочую конфигурацию после неудачной правки, её архивируют и при необходимости откатывают. `archive config` сохраняет чекпойнт текущей конфигурации, `show archive` показывает список чекпойнтов, `show archive config differences` — чем running отличается от последнего чекпойнта, а `configure replace nvram:startup-config` целиком возвращает сохранённую в startup конфигурацию. `write memory` также автоматически кладёт чекпойнт в архив.
+
+```
+enable
+configure terminal
+hostname R-CORE
+exit
+archive config
+write memory
+configure terminal
+hostname R-EDGE
+exit
+show archive config differences
+configure replace nvram:startup-config
+```
+
+Массовую настройку многих устройств одним шаблоном и откат через GUI см. в разделе [Автоматизация сети](automation.md).
+
 ## Полный список команд: маршрутизатор Cisco 2911
 
 Описания команд взяты из встроенной справки CLI (`?`). `A.B.C.D` — IP-адрес или маска, `IFACE` — имя интерфейса (можно сокращать: `g0/0`), `WORD` — слово, `LINE` — остаток строки.
@@ -632,6 +652,7 @@ show ip ips statistics
 
 | Команда | Описание |
 |---|---|
+| `archive config` | Archive the current running configuration |
 | `clear arp-cache` | Clear the entire ARP cache |
 | `clear ip dhcp binding *` | Clear all automatic bindings |
 | `clear ip bgp *` | Clear all peers |
@@ -640,6 +661,7 @@ show ip ips statistics
 | `clear access-list counters` | Clear access list counters |
 | `configure` | Enter configuration mode |
 | `configure terminal` | Configure from the terminal |
+| `configure replace nvram:startup-config / flash:<file>` | Configuration to roll back to |
 | `copy running-config startup-config` | Copy to startup configuration |
 | `copy running-config tftp: / ftp: / tftp://A.B.C.D/file / ftp://user:pass@A.B.C.D/file` | Copy to a remote server |
 | `copy startup-config tftp: / ftp: / URL` | Copy to a remote server |
@@ -657,6 +679,8 @@ show ip ips statistics
 | `reload` | Halt and perform a cold restart |
 | `show access-lists` | List access lists |
 | `show access-lists <1-2699>/WORD` | Access list number or name |
+| `show archive` | Configuration archive information |
+| `show archive config differences` | Differences from the last checkpoint |
 | `show arp` | Arp table |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |
@@ -1116,12 +1140,14 @@ show ip arp inspection
 
 | Команда | Описание |
 |---|---|
+| `archive config` | Archive the current running configuration |
 | `clear mac-address-table` | MAC forwarding table |
 | `clear mac-address-table dynamic` | dynamic entry type |
 | `clear mac address-table` | MAC forwarding table |
 | `clear mac address-table dynamic` | dynamic entry type |
 | `configure` | Enter configuration mode |
 | `configure terminal` | Configure from the terminal |
+| `configure replace nvram:startup-config / flash:<file>` | Configuration to roll back to |
 | `copy running-config startup-config` | Copy to startup configuration |
 | `copy running-config tftp: / ftp: / tftp://A.B.C.D/file / ftp://user:pass@A.B.C.D/file` | Copy to a remote server |
 | `copy startup-config tftp: / ftp: / URL` | Copy to a remote server |
@@ -1138,6 +1164,8 @@ show ip arp inspection
 | `reload` | Halt and perform a cold restart |
 | `show access-lists` | List access lists |
 | `show access-lists <1-2699>/WORD` | Access list number or name |
+| `show archive` | Configuration archive information |
+| `show archive config differences` | Differences from the last checkpoint |
 | `show arp` | Arp table |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |

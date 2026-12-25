@@ -322,6 +322,22 @@ set security idp active-policy protect
 
 Состояние — `show security idp status`.
 
+## Управление конфигурацией: откат
+
+Junos правит конфиг-кандидат и применяет его по `commit`; каждый commit сохраняется в архиве. `rollback <N>` загружает в кандидат N-ю предыдущую зафиксированную конфигурацию — её нужно применить командой `commit`. `rollback 0` просто отменяет несохранённые правки.
+
+```
+configure
+set system host-name R-CORE
+commit
+set system host-name R-EDGE
+commit
+rollback 1
+commit and-quit
+```
+
+Массовую настройку многих устройств одним шаблоном и откат через GUI см. в разделе [Автоматизация сети](automation.md).
+
 ## Полный список команд: маршрутизатор SRX300
 
 <!-- BEGIN GENERATED COMMANDS router -->

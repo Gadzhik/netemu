@@ -567,6 +567,26 @@ end
 show ip ips statistics
 ```
 
+## Configuration management: archive, rollback, diff
+
+So a working configuration survives a bad edit, archive it and roll back when needed. `archive config` saves a checkpoint of the running config, `show archive` lists the checkpoints, `show archive config differences` shows how the running config differs from the last checkpoint, and `configure replace nvram:startup-config` restores the whole startup configuration. `write memory` also archives a checkpoint automatically.
+
+```
+enable
+configure terminal
+hostname R-CORE
+exit
+archive config
+write memory
+configure terminal
+hostname R-EDGE
+exit
+show archive config differences
+configure replace nvram:startup-config
+```
+
+For bulk-configuring many devices from one template, and rollback through the GUI, see [Network automation](automation.md).
+
 ## All commands: Cisco 2911 router
 
 Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or mask, `IFACE` an interface name (abbreviations work: `g0/0`), `WORD` a word, `LINE` the rest of the line.
@@ -632,6 +652,7 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 
 | Command | Description |
 |---|---|
+| `archive config` | Archive the current running configuration |
 | `clear arp-cache` | Clear the entire ARP cache |
 | `clear ip dhcp binding *` | Clear all automatic bindings |
 | `clear ip bgp *` | Clear all peers |
@@ -640,6 +661,7 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `clear access-list counters` | Clear access list counters |
 | `configure` | Enter configuration mode |
 | `configure terminal` | Configure from the terminal |
+| `configure replace nvram:startup-config / flash:<file>` | Configuration to roll back to |
 | `copy running-config startup-config` | Copy to startup configuration |
 | `copy running-config tftp: / ftp: / tftp://A.B.C.D/file / ftp://user:pass@A.B.C.D/file` | Copy to a remote server |
 | `copy startup-config tftp: / ftp: / URL` | Copy to a remote server |
@@ -657,6 +679,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `reload` | Halt and perform a cold restart |
 | `show access-lists` | List access lists |
 | `show access-lists <1-2699>/WORD` | Access list number or name |
+| `show archive` | Configuration archive information |
+| `show archive config differences` | Differences from the last checkpoint |
 | `show arp` | Arp table |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |
@@ -1116,12 +1140,14 @@ show ip arp inspection
 
 | Command | Description |
 |---|---|
+| `archive config` | Archive the current running configuration |
 | `clear mac-address-table` | MAC forwarding table |
 | `clear mac-address-table dynamic` | dynamic entry type |
 | `clear mac address-table` | MAC forwarding table |
 | `clear mac address-table dynamic` | dynamic entry type |
 | `configure` | Enter configuration mode |
 | `configure terminal` | Configure from the terminal |
+| `configure replace nvram:startup-config / flash:<file>` | Configuration to roll back to |
 | `copy running-config startup-config` | Copy to startup configuration |
 | `copy running-config tftp: / ftp: / tftp://A.B.C.D/file / ftp://user:pass@A.B.C.D/file` | Copy to a remote server |
 | `copy startup-config tftp: / ftp: / URL` | Copy to a remote server |
@@ -1138,6 +1164,8 @@ show ip arp inspection
 | `reload` | Halt and perform a cold restart |
 | `show access-lists` | List access lists |
 | `show access-lists <1-2699>/WORD` | Access list number or name |
+| `show archive` | Configuration archive information |
+| `show archive config differences` | Differences from the last checkpoint |
 | `show arp` | Arp table |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |

@@ -1,0 +1,191 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "7c3d04c5d00e",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 400,
+   "y": 150,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "192.168.1.1/24",
+      "description": "",
+      "acl_in": "DRIFT"
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "192.168.2.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": [],
+    "acls": {
+     "DRIFT": {
+      "name": "DRIFT",
+      "kind": "extended",
+      "default": "deny",
+      "silent_default": false,
+      "rules": [
+       {
+        "action": "deny",
+        "proto": "ip",
+        "src": "192.168.1.0/24",
+        "dst": "192.168.2.0/24",
+        "sport": null,
+        "dport": null,
+        "icmp_type": null,
+        "seq": 10,
+        "text": "",
+        "extra": {}
+       },
+       {
+        "action": "permit",
+        "proto": "ip",
+        "src": "0.0.0.0/0",
+        "dst": "0.0.0.0/0",
+        "sport": null,
+        "dport": null,
+        "icmp_type": null,
+        "seq": 20,
+        "text": "",
+        "extra": {}
+       }
+      ]
+     }
+    }
+   },
+   "startup": null,
+   "archive": {
+    "checkpoints": [],
+    "golden": {
+     "hostname": "Router",
+     "interfaces": {
+      "GigabitEthernet0/0": {
+       "admin_up": true,
+       "ip": "192.168.1.1/24",
+       "description": ""
+      },
+      "GigabitEthernet0/1": {
+       "admin_up": true,
+       "ip": "192.168.2.1/24",
+       "description": ""
+      },
+      "GigabitEthernet0/2": {
+       "admin_up": false,
+       "ip": null,
+       "description": ""
+      }
+     },
+     "static_routes": []
+    }
+   }
+  },
+  {
+   "id": "accb7b49f2f6",
+   "model": "pc",
+   "name": "PC1",
+   "x": 200,
+   "y": 350,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "PC1",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "192.168.1.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "192.168.1.1",
+    "dns": null
+   },
+   "startup": null
+  },
+  {
+   "id": "49b933a31c3b",
+   "model": "pc",
+   "name": "PC2",
+   "x": 600,
+   "y": 350,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "PC2",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "192.168.2.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "192.168.2.1",
+    "dns": null
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "accb7b49f2f6",
+    "FastEthernet0"
+   ],
+   "b": [
+    "7c3d04c5d00e",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "49b933a31c3b",
+    "FastEthernet0"
+   ],
+   "b": [
+    "7c3d04c5d00e",
+    "GigabitEthernet0/1"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "Автоматизация: дрейф от эталона",
+  "text": "**Дрейф от эталона.** Эталонная (golden) конфигурация R1 утверждена и сохранена. Но пользователи жалуются, что PC1 перестал видеть PC2 — кто-то внёс несанкционированную правку.\n\n1. Откройте **«Инструменты → Автоматизация»** (`Ctrl+Shift+A`), вкладка **«Конфигурация»**, устройство R1. Нажмите **«Проверить дрейф от эталона»** — панель покажет, что в running появилось лишнего по сравнению с эталоном.\n2. Это добавленный список доступа, который и блокирует трафик. Уберите его и вернитесь к эталону.\n3. Убедитесь, что связь PC1 ↔ PC2 восстановлена.\n\nПочему важно отслеживать дрейф конфигурации от эталона?",
+  "checks": [
+   "ping PC1 192.168.2.10 | PC1 снова видит PC2",
+   "ping PC2 192.168.1.10 | Связь в обе стороны"
+  ],
+  "translations": {
+   "en": {
+    "title": "Automation: drift from golden",
+    "text": "**Drift from golden.** R1's golden (reference) configuration is approved and saved. But users report that PC1 can no longer reach PC2 -- someone made an unauthorized change.\n\n1. Open **Tools → Automation** (`Ctrl+Shift+A`), the **Configuration** tab, device R1. Click **\"Check drift from golden\"** -- the panel shows what the running config has that the golden one does not.\n2. It is an added access list that blocks the traffic. Remove it and return to the golden config.\n3. Check that PC1 <-> PC2 connectivity is restored.\n\nWhy does it matter to track configuration drift from a golden baseline?",
+    "checks": [
+     "PC1 reaches PC2 again",
+     "Connectivity both ways"
+    ]
+   }
+  },
+  "solution": "Дрейф — это отличие running от golden; здесь лишний ACL, его нужно снять и удалить.",
+  "script": {
+   "R1": "enable\nconfigure terminal\ninterface gi0/0\nno ip access-group DRIFT in\nno ip access-list extended DRIFT\nend"
+  }
+ }
+}
