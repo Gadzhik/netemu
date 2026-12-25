@@ -29,6 +29,10 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.12** (NX-OS-style VXLAN CLI): configure a VTEP from the switch CLI, not only the panel —
+  `vlan 10 / vn-segment 5000`, `interface nve1` with `source-interface`, `host-reachability protocol bgp`
+  (EVPN), `member vni` and `ingress-replication ... peer-ip`; inspect with `show nve peers` / `show nve vni`.
+  It edits the same model as the panel and round-trips through `show running-config`.
 - **New in 0.11** (EVPN control plane for VXLAN):
   - tick **EVPN** on a VTEP and it advertises its local MAC/IP bindings to the peer VTEPs up front
     (EVPN type-2 style), so remote MACs are known without data-plane flooding;

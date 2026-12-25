@@ -245,6 +245,23 @@ class VlanIfArg(Arg):
         return None
 
 
+class NveArg(Arg):
+    """'nve1', 'nve 1' -> NVE interface number (VXLAN tunnel endpoint)."""
+
+    _re = re.compile(r"^nve(\d+)$", re.I)
+
+    def __init__(self, name: str | None = None):
+        super().__init__(name or "nve <1>")
+
+    def match(self, tokens, i, session):
+        m = self._re.match(tokens[i].text)
+        if m:
+            return int(m.group(1)), 1
+        if tokens[i].text.lower() == "nve" and i + 1 < len(tokens) and tokens[i + 1].text.isdigit():
+            return int(tokens[i + 1].text), 2
+        return None
+
+
 class TunnelNameArg(Arg):
     """'Tunnel0/0/0', 'tunnel 0/0/0' (Huawei) -> '0/0/0'."""
 

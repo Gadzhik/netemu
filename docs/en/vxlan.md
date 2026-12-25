@@ -32,9 +32,34 @@ What it gives you in NetEmu:
 - **MAC/IP advertisement** (like EVPN type-2): on learning a local MAC and its IP (from ARP), a VTEP immediately tells its peers. Their remote-MAC tables fill without flooding -- unicast to a remote host goes straight to the right VTEP.
 - **ARP suppression**: if a VTEP already knows the requested host's IP, it answers the ARP request locally, so the request is not flooded across the overlay. This noticeably cuts broadcast noise in large L2 domains.
 
+## Cisco commands (NX-OS style)
+
+A VTEP can also be configured from the switch CLI, in NX-OS syntax:
+
+```switch
+enable
+configure terminal
+interface loopback0
+ ip address 10.0.0.1 255.255.255.255
+ exit
+vlan 10
+ vn-segment 5000
+ exit
+interface nve1
+ source-interface loopback0
+ host-reachability protocol bgp
+ member vni 5000
+  ingress-replication protocol static
+   peer-ip 10.0.0.2
+ exit
+end
+```
+
+`vn-segment` binds a VLAN to a VNI; `source-interface` sets the VTEP address (from the named interface); `host-reachability protocol bgp` turns on EVPN; `peer-ip` lists the remote VTEPs. Inspect the state with `show nve peers` and `show nve vni`.
+
 ## Model limitations
 
 - EVPN is modelled in a simplified way: MAC/IP advertisements pass between VTEPs directly (computed, like STP), not as real BGP updates in the l2vpn evpn family. Type-3/type-5 routes, the distributed anycast gateway and routing between different VNIs are not implemented.
-- The VTEP lives on a switch (as in real life, on an L3 switch). Configuration is through the panel; there is no dedicated VXLAN CLI (NX-OS `interface nve`) yet.
+- The VTEP lives on a switch (as in real life, on an L3 switch). It can be configured from the panel or the CLI; both edit the same model.
 - The VXLAN header carries the VNI and the inner frame; the UDP port is 4789; extra fields (flags, reserved bits) are not modelled.
 - Routing between different VNIs (an overlay L3 gateway) is not implemented -- VXLAN here stretches a single L2 segment.

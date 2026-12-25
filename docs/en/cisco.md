@@ -1136,6 +1136,8 @@ show ip arp inspection
 | `show ipv6 route` | Show IPv6 route table entries |
 | `show ipv6 neighbors` | Show IPv6 neighbor cache entries |
 | `show mac address-table` | MAC forwarding table |
+| `show nve peers` | NVE peer VTEPs |
+| `show nve vni` | VNI status |
 | `show spanning-tree` | Spanning tree topology |
 | `show spanning-tree vlan <1-4094>` | VLAN |
 | `show version` | System hardware and software status |
@@ -1231,6 +1233,8 @@ show ip arp inspection
 | `show ipv6 rip` | RIP routing protocol status |
 | `show ipv6 eigrp neighbors` | IPv6 EIGRP neighbors |
 | `show mac address-table` | MAC forwarding table |
+| `show nve peers` | NVE peer VTEPs |
+| `show nve vni` | VNI status |
 | `show running-config` | Current operating configuration |
 | `show spanning-tree` | Spanning tree topology |
 | `show spanning-tree vlan <1-4094>` | VLAN |
@@ -1289,6 +1293,7 @@ show ip arp inspection
 | `[no] interface IFACE` | Interface name |
 | `[no] interface Vlan <1-4094>` | Vlan interface |
 | `[no] interface <0-2147483647>` | Loopback interface |
+| `[no] interface nve <1>` | NVE interface (VXLAN endpoint) |
 | `[no] interface Port-channel <1-48>` | Ethernet Channel of interfaces |
 | `ip dhcp pool WORD` | Pool name |
 | `ip dhcp excluded-address A.B.C.D` | Low IP address |
@@ -1411,6 +1416,7 @@ show ip arp inspection
 | `[no] interface IFACE` | Interface name |
 | `[no] interface Vlan <1-4094>` | Vlan interface |
 | `[no] interface <0-2147483647>` | Loopback interface |
+| `[no] interface nve <1>` | NVE interface (VXLAN endpoint) |
 | `[no] interface Port-channel <1-48>` | Ethernet Channel of interfaces |
 | `ip helper-address` | Specify a destination address for UDP broadcasts |
 | `ip helper-address A.B.C.D` | IP destination address |

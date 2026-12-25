@@ -11,6 +11,10 @@
 
 ## Возможности
 
+- **Новое в 0.12** (CLI для VXLAN в стиле NX-OS): VTEP теперь настраивается и из CLI коммутатора, не только
+  из панели — `vlan 10 / vn-segment 5000`, `interface nve1` с `source-interface`, `host-reachability protocol
+  bgp` (EVPN), `member vni` и `ingress-replication ... peer-ip`; состояние — `show nve peers` / `show nve vni`.
+  CLI меняет ту же модель, что и панель, и отражается в `show running-config`.
 - **Новое в 0.11** (управляющая плоскость EVPN для VXLAN): включите **EVPN** на VTEP — и он заранее
   анонсирует свои локальные соответствия MAC/IP соседним VTEP-ам (в духе EVPN type-2), так что удалённые MAC
   известны без флуда по плоскости данных; **подавление ARP** — VTEP отвечает на ARP-запрос локально из

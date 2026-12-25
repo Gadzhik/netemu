@@ -83,6 +83,56 @@ def test_evpn_round_trips():
     assert t2.devices[sw2.id].evpn is False
 
 
+ERRORS = ("% Invalid", "% Incomplete", "% Ambiguous", "% Unknown", "is not recognized")
+
+NVE_CONFIG = ["enable", "configure terminal",
+              "interface loopback0", "ip address 10.0.0.1 255.255.255.255", "exit",
+              "vlan 10", "vn-segment 5000", "exit",
+              "interface nve1", "source-interface loopback0", "host-reachability protocol bgp",
+              "member vni 5000", "ingress-replication protocol static", "peer-ip 10.0.0.2",
+              "exit", "exit", "end"]
+
+
+def test_nxos_vxlan_cli_configures_vtep():
+    t = Topology()
+    sw = t.add_device("cisco-2960")
+    s = sw.create_cli()
+    out = []
+    for c in NVE_CONFIG:
+        s.execute(c, out.append)
+    assert not [o for o in out if any(m in o for m in ERRORS)]
+    assert sw.vxlan[5000]["vlan"] == 10
+    assert IPv4Address("10.0.0.2") in sw.vxlan[5000]["peers"]
+    assert sw.vtep_src == IPv4Address("10.0.0.1")
+    assert sw.evpn is True
+    for cmd in ("show nve peers", "show nve vni"):
+        o = []
+        s.execute(cmd, o.append)
+        assert "nve1" in "".join(o)
+
+
+def test_nxos_vxlan_running_config_round_trips():
+    from netemu.core.cli.cisco import render_running
+    t = Topology()
+    sw = t.add_device("cisco-2960")
+    s = sw.create_cli()
+    for c in NVE_CONFIG:
+        s.execute(c, lambda _x: None)
+    text = render_running(sw, sw.to_config())
+    assert "interface nve1" in text and "vn-segment 5000" in text and "peer-ip 10.0.0.2" in text
+    # replay the rendered config on a fresh switch
+    sw2 = Topology().add_device("cisco-2960")
+    s2 = sw2.create_cli()
+    out = []
+    s2.execute("enable", out.append)
+    s2.execute("configure terminal", out.append)
+    for line in text.splitlines():
+        if line and not line.startswith("!"):
+            s2.execute(line.strip(), out.append)
+    assert sw2.vxlan.get(5000, {}).get("vlan") == 10
+    assert IPv4Address("10.0.0.2") in sw2.vxlan.get(5000, {}).get("peers", [])
+
+
 def test_vxlan_survives_save_load():
     t, sw1, sw2, a, b = build()
     t2 = topology_from_dict(topology_to_dict(t), Topology())

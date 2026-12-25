@@ -28,7 +28,8 @@ PROMPTS = {"user": ">", "priv": "#", "config": "(config)#", "config-if": "(confi
            "config-dhcpv6": "(config-dhcpv6)#", "config-isakmp": "(config-isakmp)#",
            "cfg-crypto-trans": "(cfg-crypto-trans)#", "ipsec-profile": "(ipsec-profile)#",
            "config-telephony": "(config-telephony)#", "config-ephone-dn": "(config-ephone-dn)#",
-           "config-ephone": "(config-ephone)#", "config-cmap": "(config-cmap)#", "config-pmap": "(config-pmap)#", "config-pmap-c": "(config-pmap-c)#"}
+           "config-ephone": "(config-ephone)#", "config-cmap": "(config-cmap)#", "config-pmap": "(config-pmap)#", "config-pmap-c": "(config-pmap-c)#",
+           "config-nve": "(config-nve)#", "config-nve-vni": "(config-nve-vni)#"}
 
 
 # -- ping / traceroute output ----------------------------------------------------
@@ -87,7 +88,8 @@ class CiscoSession(TreeSession):
                     "config-pmap-c", "config-telephony", "config-ephone-dn", "config-ephone", "config-isakmp",
                     "cfg-crypto-trans", "ipsec-profile", "config-rtr6", "config-dhcpv6", "config-vrf",
                     "config-router-isis", "config-sec-zone", "config-sec-zone-pair", "config-cmap-insp",
-                    "config-pmap-insp", "config-pmap-c-insp", "config-server-tacacs", "config-radius-server")
+                    "config-pmap-insp", "config-pmap-c-insp", "config-server-tacacs", "config-radius-server",
+                    "config-nve", "config-nve-vni")
     parent_modes = {"config-if": "config", "config-subif": "config", "config-vlan": "config",
                     "config-router": "config", "config-std-nacl": "config", "config-ext-nacl": "config",
                     "config-router-bgp": "config", "config-router-af": "config-router-bgp",
@@ -101,7 +103,8 @@ class CiscoSession(TreeSession):
                     "config-rtr6": "config", "config-dhcpv6": "config", "config-isakmp": "config",
                     "cfg-crypto-trans": "config", "ipsec-profile": "config", "config-cmap": "config",
                     "config-telephony": "config", "config-ephone-dn": "config", "config-ephone": "config",
-                    "config-pmap": "config", "config-pmap-c": "config-pmap"}
+                    "config-pmap": "config", "config-pmap-c": "config-pmap",
+                    "config-nve": "config", "config-nve-vni": "config-nve"}
 
     @property
     def prompt(self) -> str:
@@ -889,6 +892,11 @@ class CiscoSession(TreeSession):
                                   P.kw("brief", "VTP all VLAN status in brief",
                                        handler=lambda s, a, n: s.show_vlan(True)),
                                   handler=lambda s, a, n: s.show_vlan(False)))
+                items.append(P.kw("nve", "Network Virtualization Endpoint (VXLAN)",
+                                  P.kw("peers", "NVE peer VTEPs",
+                                       handler=lambda s, a, n: s.show_nve_peers()),
+                                  P.kw("vni", "VNI status",
+                                       handler=lambda s, a, n: s.show_nve_vni())))
                 items.insert(1, P.kw("mac", "MAC configuration",
                                      P.kw("address-table", "MAC forwarding table",
                                           handler=lambda s, a, n: s.show_mac_table())))
@@ -1010,7 +1018,9 @@ class CiscoSession(TreeSession):
                                P.arg(P.VlanIfArg(), "Vlan interface",
                                      handler=lambda s, a, n: s.enter_svi(a[0], n), negatable=True),
                                P.arg(P.LoopbackArg(), "Loopback interface",
-                                     handler=lambda s, a, n: s.enter_loopback(a[0], n), negatable=True)]),
+                                     handler=lambda s, a, n: s.enter_loopback(a[0], n), negatable=True),
+                               P.arg(P.NveArg(), "NVE interface (VXLAN endpoint)",
+                                     handler=lambda s, a, n: s.enter_nve(n), negatable=True)]),
                          negatable=True)
         config = [
             do, end,
@@ -1394,7 +1404,11 @@ class CiscoSession(TreeSession):
                      interface, P.kw("vlan", "VLAN commands",
                                      P.arg(P.VlanListArg("<1-4094>"), "ISL VLAN IDs 1-1005",
                                            handler=lambda s, a, n: s.vlan_cmd(a[0], n), negatable=True),
-                                     negatable=True)]
+                                     negatable=True),
+                     P.kw("vn-segment", "VXLAN VNI mapped to this VLAN",
+                          P.arg(P.NumArg(1, 16_000_000, "<1-16000000>"), "VXLAN VNI",
+                                handler=lambda s, a, n: s.vn_segment(a[0], n), negatable=True),
+                          negatable=True)]
         rtr = [do, end, P.kw("exit", "Exit from routing protocol configuration mode",
                              handler=lambda s, a, n: s.set_mode("config"))]
         if True:
@@ -1569,7 +1583,40 @@ class CiscoSession(TreeSession):
                            P.kw("remark", "Access list entry comment",
                                 P.arg(P.LineArg(), "Comment up to 100 characters", handler=lambda s, a, n: None))],
                           key=lambda x: x.word or "0")
+        nve_mode = sorted([do, end,
+                           P.kw("exit", "Exit from NVE configuration mode",
+                                handler=lambda s, a, n: s.set_mode("config")),
+                           P.kw("source-interface", "Source interface for the VTEP",
+                                P.arg(P.WordArg("WORD"), "Interface name (e.g. loopback0)",
+                                      handler=lambda s, a, n: s.nve_source(a[0], n), negatable=True),
+                                negatable=True),
+                           P.kw("host-reachability", "Host reachability learning",
+                                P.kw("protocol", "Protocol",
+                                     P.kw("bgp", "BGP EVPN control plane",
+                                          handler=lambda s, a, n: s.nve_evpn(not n)),
+                                     P.kw("flood-and-learn", "Data-plane flood-and-learn",
+                                          handler=lambda s, a, n: s.nve_evpn(False))),
+                                negatable=True),
+                           P.kw("member", "Configure a member VNI",
+                                P.kw("vni", "VXLAN network identifier",
+                                     P.arg(P.NumArg(1, 16_000_000, "<1-16000000>"), "VNI",
+                                           handler=lambda s, a, n: s.nve_member(a[0], n), negatable=True)),
+                                negatable=True)], key=lambda x: x.word or "")
+        nve_vni_mode = sorted([do, end,
+                               P.kw("exit", "Exit from NVE VNI configuration mode",
+                                    handler=lambda s, a, n: s.set_mode("config-nve")),
+                               P.kw("ingress-replication", "Ingress replication for BUM traffic",
+                                    P.kw("protocol", "Protocol",
+                                         P.kw("static", "Static peer list",
+                                              handler=lambda s, a, n: None),
+                                         P.kw("bgp", "BGP EVPN",
+                                              handler=lambda s, a, n: s.nve_evpn(not n)))),
+                               P.kw("peer-ip", "Remote VTEP peer IP",
+                                    P.arg(P.IpArg(), "Peer IP address",
+                                          handler=lambda s, a, n: s.nve_peer(a[0], n), negatable=True),
+                                    negatable=True)], key=lambda x: x.word or "")
         self._trees = {"user": user, "priv": priv, "config": config, "config-if": cif,
+                       "config-nve": nve_mode, "config-nve-vni": nve_vni_mode,
                        "config-subif": subif, "config-vlan": vlan_mode, "config-router": rtr,
                        "config-std-nacl": nacl_tree(), "config-ext-nacl": nacl_tree(),
                        "config-router-bgp": bgp_rtr, "config-router-af": bgp_af, "config-router-rip": rip_rtr,
@@ -2441,6 +2488,84 @@ class CiscoSession(TreeSession):
         for g in sorted(dev.mroute, key=str):
             for p in sorted(dev.mroute[g], key=lambda x: x.name):
                 out.append(f"{str(g):<16} {p.name}")
+        return "\n".join(out) + "\n"
+
+    # -- VXLAN / NVE (NX-OS-style) -----------------------------------------------------------
+    def enter_nve(self, negate=False):
+        if negate:
+            self.device.vxlan.clear()
+            self.device.vtep_src = None
+            self.device.evpn = False
+            return None
+        self._nve_vni = None
+        self.mode = "config-nve"
+        return None
+
+    def nve_source(self, ifname, negate):
+        if negate:
+            self.device.vtep_src = None
+            return None
+        low = ifname.lower().replace(" ", "")
+        p = next((x for x in self.device.ports.values()
+                  if x.name.lower().replace(" ", "") == low
+                  or (x.short or "").lower().replace(" ", "") == low), None)
+        if p is None or p.ip is None:
+            return "% Source interface has no IP address"
+        self.device.vtep_src = p.ip.ip
+        return None
+
+    def nve_evpn(self, on):
+        self.device.evpn = bool(on)
+        return None
+
+    def nve_member(self, vni, negate):
+        if negate:
+            self.device.vxlan.pop(vni, None)
+            return None
+        self.device.vxlan.setdefault(vni, {"vlan": None, "peers": []})
+        self._nve_vni = vni
+        self.mode = "config-nve-vni"
+        return None
+
+    def nve_peer(self, ip, negate):
+        vni = getattr(self, "_nve_vni", None)
+        if vni is None:
+            return None
+        from ..addresses import IPv4Address as _A
+        a = _A(ip)
+        peers = self.device.vxlan.setdefault(vni, {"vlan": None, "peers": []})["peers"]
+        if negate:
+            if a in peers:
+                peers.remove(a)
+        elif a not in peers:
+            peers.append(a)
+        return None
+
+    def vn_segment(self, vni, negate):
+        for v in getattr(self, "vlan_ctx", []):
+            if negate:
+                if self.device.vxlan.get(vni, {}).get("vlan") == v:
+                    self.device.vxlan.pop(vni, None)
+            else:
+                self.device.vxlan.setdefault(vni, {"vlan": None, "peers": []})["vlan"] = v
+        return None
+
+    def show_nve_peers(self):
+        dev = self.device
+        out = ["Interface Peer-IP          VNI"]
+        seen = set()
+        for vni, cfg in sorted(dev.vxlan.items()):
+            for peer in cfg.get("peers", []):
+                out.append(f"nve1      {str(peer):<16} {vni}")
+                seen.add((vni, str(peer)))
+        return "\n".join(out) + "\n"
+
+    def show_nve_vni(self):
+        dev = self.device
+        out = ["Interface VNI      Multisite  VLAN  State  Mode  Type"]
+        for vni, cfg in sorted(dev.vxlan.items()):
+            out.append(f"nve1      {vni:<8} -          {cfg.get('vlan')}    Up     "
+                       f"{'CP' if dev.evpn else 'DP'}    L2 [{vni}]")
         return "\n".join(out) + "\n"
 
     def _l2_only(self):
@@ -5502,6 +5627,29 @@ def render_running(device, cfg: dict) -> str:
         lines.append("!")
     if cfg.get("mcast_routing"):
         lines.append("ip multicast-routing")
+    vx = cfg.get("vxlan") or {}
+    if vx:
+        for vni, vc in sorted(vx.items(), key=lambda kv: int(kv[0])):
+            if vc.get("vlan"):
+                lines += [f"vlan {vc['vlan']}", f" vn-segment {vni}"]
+        src_ip = cfg.get("vtep_src")
+        src_if = None
+        if src_ip:
+            for nm, ic in cfg.get("interfaces", {}).items():
+                if ic.get("ip") and str(IPv4Interface(ic["ip"]).ip) == str(src_ip):
+                    src_if = nm
+                    break
+        nve = ["interface nve1"]
+        if src_if:
+            nve.append(f" source-interface {src_if}")
+        if cfg.get("evpn"):
+            nve.append(" host-reachability protocol bgp")
+        for vni, vc in sorted(vx.items(), key=lambda kv: int(kv[0])):
+            nve.append(f" member vni {vni}")
+            nve.append("  ingress-replication protocol static")
+            for peer in vc.get("peers", []):
+                nve.append(f"   peer-ip {peer}")
+        lines += nve + ["!"]
     if not router and "Vlan1" not in cfg.get("interfaces", {}):
         lines += ["interface Vlan1", " no ip address", " shutdown", "!"]
     if not router:
