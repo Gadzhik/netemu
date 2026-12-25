@@ -1206,3 +1206,36 @@ def test_vxlan_panel_configures_overlay(win):
     panel.sw.setCurrentText(sw1.name)
     panel._fill_table()
     assert panel.table.rowCount() == 1
+
+
+# -- qos panel -----------------------------------------------------------------
+def test_qos_panel_shows_classes_and_counters(win):
+    from PySide6.QtCore import QPointF
+    r = win.view.add_device("cisco-2911", QPointF(0, 0))
+    a = win.view.add_device("pc", QPointF(-200, 0))
+    b = win.view.add_device("pc", QPointF(200, 0))
+    win.topology.connect(a.nic, r.get_port("gi0/0"))
+    win.topology.connect(b.nic, r.get_port("gi0/1"))
+    cfg = ("enable\nconfigure terminal\ninterface gi0/0\nip address 192.168.1.1 255.255.255.0\nno shutdown\n"
+           "interface gi0/1\nip address 192.168.2.1 255.255.255.0\nno shutdown\nexit\n"
+           "class-map match-any ICMP\nmatch protocol icmp\nexit\npolicy-map MARK\nclass ICMP\nset dscp ef\nexit\n"
+           "class class-default\nexit\nexit\ninterface gi0/0\nservice-policy input MARK\nend")
+    s = r.create_cli()
+    for line in cfg.splitlines():
+        s.execute(line, lambda _x: None)
+    a.set_ip("192.168.1.10", "255.255.255.0")
+    a.set_gateway("192.168.1.1")
+    b.set_ip("192.168.2.10", "255.255.255.0")
+    b.set_gateway("192.168.2.1")
+    panel = win.show_qos()
+    panel.refresh()
+    panel.dev.setCurrentText(r.name)
+    panel._refresh_table()
+    assert panel.table.rowCount() == 2                 # ICMP + class-default on gi0/0
+    sa = a.create_cli()
+    job = sa.execute("ping 192.168.2.10", lambda _x: None)
+    if job is not None:
+        win.topology.engine.run_until(lambda: job.done)
+    panel._refresh_table()
+    matched = [int(panel.table.item(row, 4).text()) for row in range(panel.table.rowCount())]
+    assert sum(matched) > 0                            # traffic was classified

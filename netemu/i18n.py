@@ -868,6 +868,20 @@ EN: dict[str, str] = {
     "Порты": "Ports",
     "коммутатор (snooping)": "switch (snooping)",
     "маршрутизатор (PIM)": "router (PIM)",
+    # -- qos panel ---------------------------------------------------------------------------
+    "Очереди QoS": "QoS queues",
+    "Направление": "Direction",
+    "Политика": "Policy",
+    "Класс трафика": "Traffic class",
+    "Пропущено": "Passed",
+    "Отброшено": "Dropped",
+    "Потери": "Loss",
+    "на входе": "inbound",
+    "на выходе": "outbound",
+    "Полоса показывает долю отброшенных пакетов класса (перегрузка очереди).":
+        "The bar shows the share of the class's packets that were dropped (queue congestion).",
+    "Нет настроенных QoS-политик на интерфейсах этого устройства.":
+        "No QoS policies are bound to this device's interfaces.",
     # -- vxlan panel -------------------------------------------------------------------------
     "VXLAN (оверлей L2 поверх L3)": "VXLAN (L2 overlay over L3)",
     "Коммутатор (VTEP):": "Switch (VTEP):",

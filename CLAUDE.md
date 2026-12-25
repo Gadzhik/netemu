@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.14.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.15.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -325,6 +325,16 @@ python -m venv .venv
     `EthernetFrame._label` maps ICMPv6 types 130/131/132 to "MLD". `core/pcap.py` now writes a real IGMP
     v2 message (type/checksum/group) and a real 8-byte VXLAN header + the encapsulated inner frame, so a
     saved .pcap decodes in Wireshark. Tests: analyzer-decode cases in `test_multicast.py`/`test_vxlan.py`.
+19. **0.15.0, QoS-queue visualization**: `gui/qos_panel.py` (Tools -> QoS queues, Ctrl+Shift+Q). Reads the
+    existing `device.qos` policies and per-port `qos_in`/`qos_out` bindings (vendor neutral) and shows, per
+    interface, each traffic class with its live `matched`/`dropped`/`bytes` counters and a drop-rate bar
+    (green/orange/red). Wired in `main_window` (menu/dock/shutdown); i18n EN added (note: the QoS "class"
+    column uses the key "Класс трафика" because "Класс" already maps to "Classroom"). Test
+    `test_gui.py::test_qos_panel_shows_classes_and_counters`. Docs: a QoS-queues section + shortcut in
+    `docs/*/guide.md`. **SD-WAN / SRv6 from the same list item were deliberately NOT built**: each is a full
+    new L3 technology (SRv6 would touch the hot IPv6 forwarding path; SD-WAN is policy-based path selection)
+    on a par with the VXLAN effort, and they were "could add later" ideas — deferred to keep the suite green
+    rather than ship a fragile or UI-less half-feature. Good next step if revisited.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

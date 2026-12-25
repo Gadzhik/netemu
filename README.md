@@ -29,6 +29,8 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.15** (QoS queues): **Tools → QoS queues** (`Ctrl+Shift+Q`) visualises the QoS policies in
+  effect — per interface, each traffic class with its live passed/dropped/bytes counters and a drop-rate bar.
 - **New in 0.14** (packet analyzer): the analyzer now decodes IGMP, MLD and VXLAN. A captured VXLAN packet
   is expanded into its outer IP/UDP layers and the tunnelled inner frame; a saved `.pcap` carries real IGMP
   and VXLAN headers that open correctly in Wireshark.

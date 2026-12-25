@@ -275,9 +275,13 @@ The "LAN attacker" device (palette group Attacks) runs data-link attacks with re
 
 **Tools → VXLAN** (`Ctrl+Shift+X`) stretches a VLAN over an L3 network: a VTEP switch wraps frames in VXLAN/UDP and sends them to other VTEPs, so hosts in one VNI share a single L2 domain across a routed core. The panel sets the VTEP source, the VNI->VLAN mappings and the peer list; it runs flood-and-learn. Theory: [VXLAN: an L2 overlay over L3](vxlan.md).
 
+## QoS queues
+
+**Tools → QoS queues** (`Ctrl+Shift+Q`) visualises the QoS policies in effect. Pick a device and the panel lists every interface that has a service-policy, with each traffic class and its live counters: packets passed, packets dropped, bytes, and a bar showing the drop rate (queue congestion) coloured green/orange/red. It reads the same `service-policy`/`traffic-policy` bindings you configure in any vendor's CLI.
+
 ## Packet analyzer
 
-**Tools → Packet analyzer** (`Ctrl+Shift+W`) captures frames like Wireshark. Choose a cable or *All cables*, press **Start capture** and generate traffic. The display filter takes a protocol name (`icmp`, `arp`, `ospf`, `dhcp`, …), `ip.addr==A`, `ip.src==A`, `ip.dst==A`, `vlan==N`, joined with `and`. Selecting a row shows the headers layer by layer and a hex dump. **Save .pcap…** writes the shown packets to a libpcap file that opens in Wireshark or tcpdump.
+**Tools → Packet analyzer** (`Ctrl+Shift+W`) captures frames like Wireshark. Choose a cable or *All cables*, press **Start capture** and generate traffic. The display filter takes a protocol name (`icmp`, `arp`, `ospf`, `dhcp`, `igmp`, …), `ip.addr==A`, `ip.src==A`, `ip.dst==A`, `vlan==N`, joined with `and`. Selecting a row shows the headers layer by layer and a hex dump; IGMP, MLD and VXLAN are decoded, and a VXLAN packet is expanded into its tunnelled inner frame. **Save .pcap…** writes the shown packets to a libpcap file that opens in Wireshark or tcpdump.
 
 ## Physical view
 
@@ -325,6 +329,7 @@ When a lab check fails, the lab panel explains the probable cause: an interface 
 | `Ctrl+Shift+O` | Observability (flows, diagnostics) |
 | `Ctrl+Shift+U` | Multicast (IGMP, PIM) |
 | `Ctrl+Shift+X` | VXLAN (L2 overlay over L3) |
+| `Ctrl+Shift+Q` | QoS queues |
 | `Ctrl+F` (in a console) | Find a command |
 | `F6` | Check the lab |
 | `Ctrl+A` | Select all |

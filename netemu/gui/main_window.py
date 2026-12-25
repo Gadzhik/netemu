@@ -196,6 +196,9 @@ class MainWindow(QMainWindow):
         self.act_vxlan = self._act("VXLAN (оверлей L2 поверх L3)", self.show_vxlan, "Ctrl+Shift+X")
         m.addAction(self.act_vxlan)
         self.vxlan_dock = None
+        self.act_qos = self._act("Очереди QoS", self.show_qos, "Ctrl+Shift+Q")
+        m.addAction(self.act_qos)
+        self.qos_dock = None
 
         m = mb.addMenu(tr("&Вид"))
         self.act_labels = self._act("Подписи портов", self._toggle_labels, checkable=True)
@@ -816,6 +819,19 @@ class MainWindow(QMainWindow):
         self.multicast_dock.raise_()
         return self.multicast_panel
 
+    def show_qos(self):
+        from .qos_panel import QosPanel
+        if self.qos_dock is None:
+            self.qos_panel = QosPanel(self)
+            self.qos_dock = QDockWidget(tr("Очереди QoS"), self)
+            self.qos_dock.setObjectName("qos")
+            self.qos_dock.setWidget(self.qos_panel)
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.qos_dock)
+        self.qos_panel.refresh()
+        self.qos_dock.show()
+        self.qos_dock.raise_()
+        return self.qos_panel
+
     def show_vxlan(self):
         from .vxlan_panel import VxlanPanel
         if self.vxlan_dock is None:
@@ -1109,6 +1125,8 @@ class MainWindow(QMainWindow):
             self.observability_panel.shutdown()
         if getattr(self, "multicast_dock", None) is not None:
             self.multicast_panel.shutdown()
+        if getattr(self, "qos_dock", None) is not None:
+            self.qos_panel.shutdown()
         if getattr(self, "vxlan_dock", None) is not None:
             self.vxlan_panel.shutdown()
         self.close_dialogs()
