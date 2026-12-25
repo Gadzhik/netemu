@@ -29,6 +29,9 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.16** (guided labs): the Lab panel has a **What next?** button — it points at the first check
+  still failing as "Step N of M" with a focused hint, so a learner always knows the single next action, and
+  shows a 🎉 message once every check passes.
 - **New in 0.15** (QoS queues): **Tools → QoS queues** (`Ctrl+Shift+Q`) visualises the QoS policies in
   effect — per interface, each traffic class with its live passed/dropped/bytes counters and a drop-rate bar.
 - **New in 0.14** (packet analyzer): the analyzer now decodes IGMP, MLD and VXLAN. A captured VXLAN packet

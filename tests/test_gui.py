@@ -688,6 +688,17 @@ def test_lab_panel(win):
     assert win.lab_panel.checks.count() == 4
 
 
+def test_lab_panel_what_next_button(win):
+    from test_lab import lab_topology
+    t, r1, r2 = lab_topology()
+    win.topology.lab = t.lab
+    win.lab_panel.load()
+    assert win.lab_panel.next_btn.isEnabled()
+    win.lab_panel.show_next_step()                     # guided "what next" hint
+    assert not win.lab_panel.step.isHidden()
+    assert "Step" in win.lab_panel.step.text() or "Шаг" in win.lab_panel.step.text()
+
+
 def test_undo_in_gui(qtbot, win):
     dev = win.view.add_device("pc", QPointF(10, 10))
     qtbot.wait(5)

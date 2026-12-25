@@ -126,7 +126,9 @@ The **Wireless** tab of the palette has the **Access Point** and the laptops **L
 
 ## Labs with automatic checking
 
-A project file can contain a lab: a task and its checks. When such a file is opened the **Lab** panel appears on the right. **Check** (or `F6`) tests the network as it is now: every check gets ✔ or ✘ and the total is shown below. Hover over a line for the detail, for example "0/3 replies".
+A project file can contain a lab: a task and its checks. When such a file is opened the **Lab** panel appears on the right. **Check** (or `F6`) tests the network as it is now: every check gets ✔ or ✘ and the total is shown below. Hover over a line for the detail, for example "0/3 replies". A failing check also shows a 💡 hint of what is likely wrong.
+
+**What next?** turns the checks into a step-by-step walkthrough: it points at the first check that is still failing, as "Step N of M", with a focused hint — so a student always knows the single next thing to do, and sees a 🎉 message once every check passes.
 
 ### Ready-made labs
 

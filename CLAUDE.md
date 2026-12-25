@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.15.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.16.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -335,6 +335,16 @@ python -m venv .venv
     new L3 technology (SRv6 would touch the hot IPv6 forwarding path; SD-WAN is policy-based path selection)
     on a par with the VXLAN effort, and they were "could add later" ideas — deferred to keep the suite green
     rather than ship a fragile or UI-less half-feature. Good next step if revisited.
+20. **0.16.0, pedagogy — "what next" guided hints in labs**: `core.lab.next_step(topology, lab, lang)`
+    (no Qt) returns `(done, step_number, step_text, hint)` — the first failing check framed as a single
+    step, with the top `diagnose.hints_for` hint; `done` when all pass. The lab panel got a **"Что дальше?"
+    / "What next?"** button + a coloured step label (`gui/lab_panel.py`): it points at the one next action
+    ("Step N of M …") and shows 🎉 when complete. Builds on the existing per-check 💡 hints. i18n EN added
+    (watch tr()'s first param is named `text` — the step template uses `{what}`, not `{text}`, to avoid a
+    kwarg clash). Tests: `test_lab.py::test_next_step_guides_to_first_failure`,
+    `test_gui.py::test_lab_panel_what_next_button`. Docs: a "What next?" note in `docs/*/guide.md`.
+    (Interactive click-through walkthroughs beyond this step-hint were not added — the step guide covers the
+    "what next" intent; a full scripted tour could follow later.)
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

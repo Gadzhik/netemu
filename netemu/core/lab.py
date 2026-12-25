@@ -468,6 +468,24 @@ def evaluate(topology, lab: Lab) -> list[tuple[Check, bool, str]]:
     return [(c, *run_check(topology, c)) for c in lab.checks]
 
 
+def next_step(topology, lab: Lab, lang: str = "ru") -> tuple[bool, int, str, str]:
+    """Guided "what next" hint: the first unmet check, as a one-step instruction.
+
+    Returns (done, step_number, step_text, hint). *done* is True when every
+    check passes; *step_number* is 1-based (0 when done), *step_text* is the
+    localized check description and *hint* the top diagnosis for that failure.
+    """
+    from .diagnose import hints_for
+    results = evaluate(topology, lab)
+    texts = lab.localized(lang)[2]
+    for i, (c, ok, _detail) in enumerate(results):
+        if not ok:
+            text = texts[i] if i < len(texts) else c.text
+            hint = " ".join(hints_for(topology, c)[:2])
+            return False, i + 1, text, hint
+    return True, 0, "", ""
+
+
 # ------------------------------------------------------------------------------------ auto-solve
 def apply_script(topology, script: dict, settle_ms: float = 60000.0) -> str:
     """Run the teacher's command script on each device (by name); returns the combined output."""

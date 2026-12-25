@@ -59,3 +59,18 @@ def test_apply_script_settles_one_minute_not_twice_the_clock():
     t0 = t.engine.now
     apply_script(t, {})
     assert t.engine.now - t0 == 60000
+
+
+def test_next_step_guides_to_first_failure():
+    from netemu.core.lab import Lab, next_step
+    t, _r1, _r2 = lab_topology()
+    # a check that will fail: hostname mismatch
+    checks, _ = parse_checks("hostname R1 R1 | named R1\nhostname R2 WRONG | named WRONG")
+    lab = Lab("t", "task", checks)
+    done, n, text, _hint = next_step(t, lab, "en")
+    assert done is False and n == 2            # first check passes, second (WRONG) is the next step
+    assert "WRONG" in text
+    # when every check passes, done is True
+    ok_checks, _ = parse_checks("hostname R1 R1 | named R1")
+    done2, n2, _t, _h = next_step(t, Lab("t", "task", ok_checks), "en")
+    assert done2 is True and n2 == 0

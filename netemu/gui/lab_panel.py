@@ -54,18 +54,44 @@ class LabPanel(QWidget):
         self.progress.setFormat(tr("Выполнено %v из %m"))
         self.check_btn = QPushButton(tr("Проверить"))
         self.check_btn.clicked.connect(self.run_checks)
+        self.next_btn = QPushButton(tr("Что дальше?"))
+        self.next_btn.clicked.connect(self.show_next_step)
         self.report_btn = QPushButton(tr("Сохранить отчёт…"))
         self.report_btn.clicked.connect(lambda _checked=False: self.save_report())   # not clicked(bool) as the name
+        self.step = QLabel("")
+        self.step.setWordWrap(True)
+        self.step.setTextFormat(Qt.RichText)
+        self.step.setVisible(False)
         lay.addWidget(self.title)
         lay.addWidget(self.tabs, 3)
         lay.addWidget(QLabel(tr("Проверки:")))
         lay.addWidget(self.checks, 2)
         lay.addWidget(self.progress)
+        lay.addWidget(self.step)
         row = QHBoxLayout()
         row.addWidget(self.check_btn, 1)
+        row.addWidget(self.next_btn, 1)
         row.addWidget(self.report_btn)
         lay.addLayout(row)
         self.load()
+
+    def show_next_step(self) -> None:
+        lab = self.lab
+        if lab is None:
+            return
+        from ..core.lab import next_step
+        self.run_checks()                                # refresh the check list first
+        done, n, text, hint = next_step(self.window.topology, lab, language())
+        if done:
+            msg = tr("🎉 Все проверки пройдены — задание выполнено!")
+            colour = "#2e7d32"
+        else:
+            total = len(lab.checks)
+            step = tr("Шаг {n} из {total}: {what}", n=n, total=total, what=text)
+            msg = step + (f"<br>💡 {hint}" if hint else "")
+            colour = "#1565c0"
+        self.step.setText(f"<span style='color:{colour}'>{msg}</span>")
+        self.step.setVisible(True)
 
     @property
     def lab(self) -> Lab | None:
@@ -87,7 +113,9 @@ class LabPanel(QWidget):
             self.progress.setMaximum(1)
             self.progress.setValue(0)
             self.check_btn.setEnabled(False)
+            self.next_btn.setEnabled(False)
             self.report_btn.setEnabled(False)
+            self.step.setVisible(False)
             return
         title, text, check_texts = lab.localized(language())
         prefix = tr("Поиск неисправностей: ") if lab.kind == "troubleshoot" and not title.startswith(
@@ -101,7 +129,9 @@ class LabPanel(QWidget):
         self.progress.setMaximum(max(1, len(lab.checks)))
         self.progress.setValue(0)
         self.check_btn.setEnabled(bool(lab.checks))
+        self.next_btn.setEnabled(bool(lab.checks))
         self.report_btn.setEnabled(bool(lab.checks))
+        self.step.setVisible(False)
 
     def run_checks(self) -> list:
         lab = self.lab
