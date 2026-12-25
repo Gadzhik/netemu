@@ -29,6 +29,14 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.8** (observability and diagnostics):
+  - flow analytics (NetFlow-style): watch IP flows across the network and the top talkers (source,
+    destination, protocol, packets, volume); opt-in so there is no cost when off;
+  - interface telemetry: live per-port frame counters (sent/received) and link state;
+  - a connectivity doctor: pick a source and a destination and it runs a real ping, then — if it fails —
+    walks the packet's path and names the cause (interface down, no gateway, no ARP, no route, an ACL …);
+  - Tools → Observability (`Ctrl+Shift+O`) with Flows, Interfaces and Connectivity-doctor tabs
+    ([guide](docs/en/observability.md)).
 - **New in 0.7** (network automation / NetOps):
   - configuration management for every vendor: config checkpoints, rollback, a golden config with drift
     detection and a structured config diff — in the native CLI (`archive config` / `configure replace` on

@@ -443,7 +443,7 @@ def test_help_window_shows_guide_and_vendor_pages(qtbot, win, monkeypatch):
     win.act_help.trigger()
     h = win._help
     assert h.isVisible() and "NetEmu" in h.text()
-    assert h.topics.count() == 12
+    assert h.topics.count() == 13
     h.show_topic("mikrotik")
     assert "/ip route add" in h.text() and "/interface disable" in h.text()
     from PySide6.QtCore import QUrl
@@ -1102,3 +1102,36 @@ def test_automation_panel_data_model_commit(win):
     panel.model_value.setText('"VIAPANEL"')
     panel._model_set()
     assert r.hostname == "VIAPANEL"
+
+
+# -- observability panel -------------------------------------------------------
+def test_observability_panel_flows_and_doctor(win):
+    from PySide6.QtCore import QPointF
+    from netemu.core.addresses import prefix_to_mask
+    sw = win.view.add_device("cisco-2960", QPointF(0, 0))
+    a = win.view.add_device("pc", QPointF(-150, 0))
+    b = win.view.add_device("pc", QPointF(150, 0))
+    win.topology.connect(a.nic, sw.get_port("Fa0/1"))
+    win.topology.connect(b.nic, sw.get_port("Fa0/2"))
+    a.set_ip("10.0.0.1", prefix_to_mask(24))
+    b.set_ip("10.0.0.2", prefix_to_mask(24))
+    panel = win.show_observability()
+    panel._toggle_flows()                              # start collecting
+    s = a.create_cli()
+    out = []
+    job = s.execute("ping 10.0.0.2", out.append)
+    if job is not None:
+        win.topology.engine.run_until(lambda: job.done)
+    panel._refresh_flows()
+    assert panel.flow_table.rowCount() > 0
+    panel._refresh_ifaces()
+    assert panel.iface_table.rowCount() > 0
+    # connectivity doctor: reachable, then broken
+    panel.doc_dev.setCurrentText("PC1")
+    panel.doc_dst.setText("10.0.0.2")
+    panel._diagnose()
+    assert "✅" in panel.doc_out.toPlainText()
+    b.nic.set_admin(False)
+    win.topology.engine.run(max_time=2000)
+    panel._diagnose()
+    assert "❌" in panel.doc_out.toPlainText()

@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.7.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.8.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -50,7 +50,7 @@ python -m venv .venv
 ## Everyday commands (all must stay green before finishing a task)
 ```bash
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
-.venv/Scripts/python -m pytest -q tests                # ~474 tests, ~10-20 s, GUI tests off screen
+.venv/Scripts/python -m pytest -q tests                # ~482 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
 .venv/Scripts/python tools/make_labs.py                # rebuild + verify the 38 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
@@ -250,6 +250,14 @@ python -m venv .venv
     history; Huawei `save`/`compare configuration`/`rollback configuration`; Extreme `save` auto-archives;
     MikroTik via the panel. `gui/automation_panel.py` (Tools → Automation, Ctrl+Shift+A; Configuration/Jobs/
     Data-model tabs). Docs `docs/*/automation.md` (help topic "automation"); labs 36-38 (`labs_automation.py`).
+12. **0.8.0, observability & diagnostics**: `core/observability.py` (no Qt): `FlowCollector`
+    (`topology._flows`, opt-in `start/stop`, subscribes to `frame_delivered`, aggregates IP 5-tuples into
+    `Flow` records — observes every link, like sampling everywhere; bytes are a nominal per-packet estimate);
+    `interface_stats` (per-port `tx_frames`/`rx_frames`); `connectivity_report` (runs a real ping, then reuses
+    `diagnose.ping_hints` to explain a failure). `gui/observability_panel.py` (Tools → Observability,
+    Ctrl+Shift+O; Flows/Interfaces/Connectivity-doctor tabs). Docs `docs/*/observability.md` (help topic
+    "observability"). No new labs (it is a diagnostic toolset; helps with labs 11-12). Flows are runtime-only
+    (not persisted). Next up: "widen the networks" — VXLAN/EVPN and multicast (IGMP/PIM), requested last.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

@@ -186,6 +186,10 @@ class MainWindow(QMainWindow):
                                         "Ctrl+Shift+A")
         m.addAction(self.act_automation)
         self.automation_dock = None
+        self.act_observability = self._act("Наблюдаемость (потоки, диагностика)", self.show_observability,
+                                           "Ctrl+Shift+O")
+        m.addAction(self.act_observability)
+        self.observability_dock = None
 
         m = mb.addMenu(tr("&Вид"))
         self.act_labels = self._act("Подписи портов", self._toggle_labels, checkable=True)
@@ -780,6 +784,19 @@ class MainWindow(QMainWindow):
         self.automation_dock.raise_()
         return self.automation_panel
 
+    def show_observability(self):
+        from .observability_panel import ObservabilityPanel
+        if self.observability_dock is None:
+            self.observability_panel = ObservabilityPanel(self)
+            self.observability_dock = QDockWidget(tr("Наблюдаемость"), self)
+            self.observability_dock.setObjectName("observability")
+            self.observability_dock.setWidget(self.observability_panel)
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.observability_dock)
+        self.observability_panel.refresh()
+        self.observability_dock.show()
+        self.observability_dock.raise_()
+        return self.observability_panel
+
     def show_physical(self):
         from .physical_panel import PhysicalPanel
         if self.physical_dock is None:
@@ -1056,6 +1073,8 @@ class MainWindow(QMainWindow):
             self.siem_panel.shutdown()
         if getattr(self, "automation_dock", None) is not None:
             self.automation_panel.shutdown()
+        if getattr(self, "observability_dock", None) is not None:
+            self.observability_panel.shutdown()
         self.close_dialogs()
         self.ctl.shutdown()
         self.scene.dispose()

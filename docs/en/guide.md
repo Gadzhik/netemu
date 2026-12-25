@@ -15,6 +15,7 @@ Help topics:
 - [Malware: infection and defence](malware.md)
 - [L2 attacks and switch defences](l2.md)
 - [Network automation (NetOps)](automation.md)
+- [Observability and diagnostics](observability.md)
 
 ## Quick start
 
@@ -260,6 +261,10 @@ The "LAN attacker" device (palette group Attacks) runs data-link attacks with re
 
 **Tools → Automation** (`Ctrl+Shift+A`) shows how networks are configured today -- not device by device, but configuration-as-data. Three tabs, all vendor neutral: **Configuration** -- checkpoints, rollback, golden config and drift, config diffs; **Jobs** -- roll a templated set of CLI commands with variables out to many devices at once, with a dry-run preview; **Data model** -- access the config by path (GET/commit), like RESTCONF/NETCONF. In the native CLI you get `archive`/`configure replace` (Cisco), `rollback` (Juniper), `compare configuration`/`rollback configuration` (Huawei). Theory, commands and labs: [Network automation](automation.md).
 
+## Observability and diagnostics
+
+**Tools → Observability** (`Ctrl+Shift+O`) shows what is going on in the network: the Flows tab collects IP flows (NetFlow) and the top talkers; Interfaces shows per-port frame counters live; the Connectivity doctor answers why there is no ping by walking the packet's path (interface, address, gateway, ARP, route, ACL). Theory: [Observability and diagnostics](observability.md).
+
 ## Packet analyzer
 
 **Tools → Packet analyzer** (`Ctrl+Shift+W`) captures frames like Wireshark. Choose a cable or *All cables*, press **Start capture** and generate traffic. The display filter takes a protocol name (`icmp`, `arp`, `ospf`, `dhcp`, …), `ip.addr==A`, `ip.src==A`, `ip.dst==A`, `vlan==N`, joined with `and`. Selecting a row shows the headers layer by layer and a hex dump. **Save .pcap…** writes the shown packets to a libpcap file that opens in Wireshark or tcpdump.
@@ -307,6 +312,7 @@ When a lab check fails, the lab panel explains the probable cause: an interface 
 | `Ctrl+E` | Export the diagram to PNG or SVG |
 | `Ctrl+Shift+W` / `Ctrl+Shift+P` | Packet analyzer / physical view |
 | `Ctrl+Shift+A` | Automation (configs, jobs) |
+| `Ctrl+Shift+O` | Observability (flows, diagnostics) |
 | `Ctrl+F` (in a console) | Find a command |
 | `F6` | Check the lab |
 | `Ctrl+A` | Select all |
