@@ -18,10 +18,12 @@ NDP_TIMEOUT_MS = 2000.0
 RA_INTERVAL_MS = 200_000.0
 
 ECHO_REQUEST, ECHO_REPLY = 128, 129
+MLD_QUERY, MLD_REPORT, MLD_DONE = 130, 131, 132       # Multicast Listener Discovery
 RS, RA, NS, NA = 133, 134, 135, 136
 DEST_UNREACH, TIME_EXCEEDED = 1, 3
 ICMP6_NAMES = {ECHO_REQUEST: "Echo Request", ECHO_REPLY: "Echo Reply", RS: "Router Solicitation",
                RA: "Router Advertisement", NS: "Neighbor Solicitation", NA: "Neighbor Advertisement",
+               MLD_QUERY: "MLD Query", MLD_REPORT: "MLD Report", MLD_DONE: "MLD Done",
                DEST_UNREACH: "Destination Unreachable", TIME_EXCEEDED: "Time Exceeded"}
 
 
@@ -185,6 +187,12 @@ class Ip6Stack:
     def extra_groups6(self, port) -> set:
         return set()
 
+    def on_multicast6(self, pkt, port) -> None:
+        """An IPv6 multicast datagram arrived. Default: deliver to a joined group
+        (NDP, MLD). Hosts count data streams; routers forward (see the overrides)."""
+        if pkt.dst in self._groups(port):
+            self._deliver6(pkt, port)
+
     def dynamic_routes6(self) -> list:
         return []
 
@@ -260,8 +268,7 @@ class Ip6Stack:
             if not pkt.src.is_unspecified:
                 self._nd_learn(pkt.src, icmp.lladdr, port, router=icmp.type == RA)
         if pkt.dst.is_multicast:
-            if pkt.dst in self._groups(port):
-                self._deliver6(pkt, port)
+            self.on_multicast6(pkt, port)
             return
         if self.owns_ip6(pkt.dst):
             self._deliver6(pkt, port)

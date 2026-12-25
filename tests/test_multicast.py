@@ -147,3 +147,27 @@ def test_multicast_survives_save_load():
     assert m2 is not None
     settle(t2)                                       # re-announced IGMP report rebuilds mroute
     assert IPv4Address(GROUP) in r2.mroute
+
+
+def test_mcast_lab_check():
+    from netemu.core.lab import Check, run_check
+    t, r, src, member = two_segments()
+    # SRC and MEMBER are named by auto-generated names; give them stable names for the check
+    src.hostname = "SRC"
+    member.hostname = "RX"
+    ok_off, _ = run_check(t, Check("mcast", ["SRC", GROUP, "RX"], ""))
+    assert ok_off is False                           # no multicast routing -> no delivery
+    r.mcast_routing = True
+    ok_on, detail = run_check(t, Check("mcast", ["SRC", GROUP, "RX"], ""))
+    assert ok_on is True and "received 3/3" in detail
+
+
+def test_multicast_lab_resource_loads():
+    from netemu.core import persistence
+    import json
+    import pathlib
+    p = pathlib.Path("netemu/resources/labs/39-multicast.netemu")
+    data = json.loads(p.read_text(encoding="utf-8"))
+    t = persistence.topology_from_dict(data, Topology())
+    assert t.lab is not None
+    assert [c.kind for c in t.lab.checks] == ["mcast", "mcast"]

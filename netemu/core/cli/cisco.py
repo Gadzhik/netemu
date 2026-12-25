@@ -1102,6 +1102,8 @@ class CiscoSession(TreeSession):
             config.append(P.kw("ipv6", "Global IPv6 configuration commands",
                                P.kw("unicast-routing", "Enable unicast routing",
                                     handler=lambda s, a, n: s.ipv6_routing(not n), negatable=True),
+                               P.kw("multicast-routing", "Enable IPv6 multicast routing (PIM6)",
+                                    handler=lambda s, a, n: s.ipv6_multicast_routing(not n), negatable=True),
                                P.kw("route", "Configure static routes",
                                     P.arg(P.Ipv6PrefixArg(), "IPv6 prefix",
                                           P.arg(P.Ipv6Arg(), "IPv6 address of next-hop",
@@ -2446,6 +2448,12 @@ class CiscoSession(TreeSession):
         self.device.mcast_routing = bool(on)
         if not on:
             self.device.mroute.clear()
+        return None
+
+    def ipv6_multicast_routing(self, on):
+        self.device.mcast_routing6 = bool(on)
+        if not on:
+            self.device.mroute6.clear()
         return None
 
     def if_pim(self, mode, negate):
@@ -5627,6 +5635,8 @@ def render_running(device, cfg: dict) -> str:
         lines.append("!")
     if cfg.get("mcast_routing"):
         lines.append("ip multicast-routing")
+    if cfg.get("mcast_routing6"):
+        lines.append("ipv6 multicast-routing")
     vx = cfg.get("vxlan") or {}
     if vx:
         for vni, vc in sorted(vx.items(), key=lambda kv: int(kv[0])):

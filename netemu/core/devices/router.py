@@ -74,7 +74,9 @@ class Router(IpStack, Ip6Stack, Device):
         self.isis = None            # IsisProcess when IS-IS is configured
         self.global_router_id: str | None = None   # Junos "routing-options router-id"
         self.mcast_routing = False                  # "ip multicast-routing" (PIM) enabled
+        self.mcast_routing6 = False                 # "ipv6 multicast-routing" (PIM6) enabled
         self.mroute: dict = {}                      # group (IPv4Address) -> set of outgoing Ports (oif list)
+        self.mroute6: dict = {}                     # IPv6 group -> set of outgoing Ports (PIM6, learned from MLD)
         self.acls: dict = {}                        # name -> security.acl.Acl
         self.firewall: list = []                    # RouterOS /ip firewall filter rules (AclRule)
         self.nat = None                             # security.nat.NatEngine
@@ -530,6 +532,28 @@ class Router(IpStack, Ip6Stack, Device):
             if oif is not port and oif.is_up and oif.ip is not None:
                 self._send_frame(oif, mac, "IPv4", fwd)
 
+    def on_multicast6(self, pkt, port) -> None:
+        from ..stack.ipv6 import Icmp6Packet, IPv6Packet, MLD_DONE, MLD_REPORT, mcast_mac
+        m = pkt.payload
+        if isinstance(m, Icmp6Packet) and m.type in (MLD_REPORT, MLD_DONE) and m.target is not None:
+            oifs = self.mroute6.setdefault(m.target, set())
+            if m.type == MLD_REPORT:
+                oifs.add(port)
+            else:
+                oifs.discard(port)
+            return
+        super().on_multicast6(pkt, port)                # local delivery (NDP / joined groups)
+        if not self.mcast_routing6:
+            return
+        oifs = self.mroute6.get(pkt.dst)
+        if not oifs or pkt.hlim <= 1:
+            return
+        fwd = IPv6Packet(pkt.src, pkt.dst, pkt.hlim - 1, pkt.payload, pkt.next_header)
+        mac = mcast_mac(pkt.dst)
+        for oif in oifs:
+            if oif is not port and oif.is_up:
+                self._send6_on(oif, fwd, mac=mac)
+
     def joined_group(self, ip) -> bool:
         from ..routing.ospf import ALL_SPF_ROUTERS
         from ..routing.rip import RIP_GROUP
@@ -888,6 +912,8 @@ class Router(IpStack, Ip6Stack, Device):
             cfg["router_id"] = self.global_router_id
         if self.mcast_routing:
             cfg["mcast_routing"] = True
+        if self.mcast_routing6:
+            cfg["mcast_routing6"] = True
         if self.policies:
             cfg["policies"] = {k: dict(v) for k, v in self.policies.items()}
         if self.acls:
@@ -932,6 +958,7 @@ class Router(IpStack, Ip6Stack, Device):
         self.static_routes = [StaticRoute.from_dict(d) for d in cfg.get("static_routes", [])]
         self.global_router_id = cfg.get("router_id")
         self.mcast_routing = bool(cfg.get("mcast_routing", False))
+        self.mcast_routing6 = bool(cfg.get("mcast_routing6", False))
         self.policies = {k: dict(v) for k, v in cfg.get("policies", {}).items()}
         from ..security.acl import Acl, AclRule
         from ..security.nat import NatConfig

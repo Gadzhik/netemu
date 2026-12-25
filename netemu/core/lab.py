@@ -34,11 +34,11 @@ from ipaddress import ip_address, ip_network
 
 CHECK_TYPES = ("ping", "noping", "route", "ospf", "hostname", "vlan", "ip", "dhcp", "nat", "ssh", "stproot", "fhrp",
                "wifi", "access", "bgp", "channel", "psec", "phone", "ospf6", "http", "available", "ddos",
-               "clean", "immune", "outbreak", "c2blocked", "mitm", "stproot")
+               "clean", "immune", "outbreak", "c2blocked", "mitm", "stproot", "mcast")
 NEED = {"ping": 2, "noping": 2, "route": 2, "ospf": 2, "hostname": 2, "vlan": 2, "ip": 2, "dhcp": 1, "nat": 1,
         "ssh": 1, "stproot": 1, "fhrp": 2, "wifi": 1, "access": 3, "bgp": 2, "channel": 2, "psec": 2, "phone": 1,
         "ospf6": 2, "http": 2, "available": 2, "ddos": 2, "clean": 1, "immune": 2, "outbreak": 3, "c2blocked": 1,
-        "mitm": 1}
+        "mitm": 1, "mcast": 3}
 
 
 # ------------------------------------------------------------------------------------ crypto
@@ -342,6 +342,11 @@ def run_check(topology, c: Check) -> tuple[bool, str]:
             return _http(topology, dev, a[1])
         if k == "available":
             return _available(topology, dev, a[1], float(a[2]) if len(a) > 2 else 90.0)
+        if k == "mcast":
+            member = _device(topology, a[2])
+            if member is None:
+                return False, f"no device named {a[2]}"
+            return _mcast(topology, dev, a[1], member)
         if k == "ddos":
             from .security.ddos import human_bps, monitor
             m = monitor(topology)
@@ -384,6 +389,30 @@ def _ping(topology, dev, target) -> tuple[bool, str]:
         return False, f"bad address {target}"
     topology.engine.run_until(lambda: job.done)
     return res["ok"] > 0, f"{res['ok']}/3 replies"
+
+
+def _mcast(topology, src, group, member) -> tuple[bool, str]:
+    """A multicast stream from *src* to *group* reaches *member* (which has joined it)."""
+    is6 = ":" in str(group)
+    if is6:
+        if not hasattr(src, "send_multicast6"):
+            return False, f"{src.name} cannot source IPv6 multicast"
+        member.join_group6(group)                       # (re-)announce membership now that routing may be up
+        topology.engine.run(max_time=1500)              # let the MLD report propagate
+        member.mcast_rx6.pop(group, None)
+        src.send_multicast6(group, count=3, interval_ms=500)
+        topology.engine.run(max_time=4000)
+        rx = member.mcast_rx6.get(group, 0)
+    else:
+        if not hasattr(src, "send_multicast"):
+            return False, f"{src.name} cannot source multicast"
+        member.join_group(group)                        # (re-)announce membership now that routing may be up
+        topology.engine.run(max_time=1500)              # let the IGMP report propagate
+        member.mcast_rx.pop(group, None)
+        src.send_multicast(group, count=3, interval_ms=500)
+        topology.engine.run(max_time=4000)
+        rx = member.mcast_rx.get(group, 0)
+    return rx > 0, f"{member.name} received {rx}/3 datagram(s) for {group}"
 
 
 def _available(topology, dev, url, percent) -> tuple[bool, str]:

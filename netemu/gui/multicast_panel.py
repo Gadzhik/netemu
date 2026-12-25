@@ -133,23 +133,39 @@ class MulticastPanel(QWidget):
     # -- actions ------------------------------------------------------------------------
     def _join(self):
         d = self._dev(self.host.currentText())
-        if d is not None and hasattr(d, "join_group") and self.group.text().strip():
-            d.join_group(self.group.text().strip())
+        g = self.group.text().strip()
+        if d is None or not g:
+            return
+        if ":" in g and hasattr(d, "join_group6"):
+            d.join_group6(g)
+        elif hasattr(d, "join_group"):
+            d.join_group(g)
 
     def _leave(self):
         d = self._dev(self.host.currentText())
-        if d is not None and hasattr(d, "leave_group") and self.group.text().strip():
-            d.leave_group(self.group.text().strip())
+        g = self.group.text().strip()
+        if d is None or not g:
+            return
+        if ":" in g and hasattr(d, "leave_group6"):
+            d.leave_group6(g)
+        elif hasattr(d, "leave_group"):
+            d.leave_group(g)
 
     def _send(self):
         d = self._dev(self.src.currentText())
-        if d is not None and hasattr(d, "send_multicast") and self.group.text().strip():
-            d.send_multicast(self.group.text().strip(), count=self.count.value(), interval_ms=1000.0)
+        g = self.group.text().strip()
+        if d is None or not g:
+            return
+        if ":" in g and hasattr(d, "send_multicast6"):
+            d.send_multicast6(g, count=self.count.value(), interval_ms=1000.0)
+        elif hasattr(d, "send_multicast"):
+            d.send_multicast(g, count=self.count.value(), interval_ms=1000.0)
 
     def _router_changed(self):
         d = self._dev(self.router.currentText())
         self.mroute_chk.blockSignals(True)
-        self.mroute_chk.setChecked(bool(getattr(d, "mcast_routing", False)))
+        self.mroute_chk.setChecked(bool(getattr(d, "mcast_routing", False)) or
+                                   bool(getattr(d, "mcast_routing6", False)))
         self.mroute_chk.setEnabled(d is not None)
         self.mroute_chk.blockSignals(False)
 
@@ -157,8 +173,12 @@ class MulticastPanel(QWidget):
         d = self._dev(self.router.currentText())
         if d is not None and hasattr(d, "mcast_routing"):
             d.mcast_routing = bool(on)
+            if hasattr(d, "mcast_routing6"):
+                d.mcast_routing6 = bool(on)
             if not on:
                 d.mroute.clear()
+                if hasattr(d, "mroute6"):
+                    d.mroute6.clear()
 
     # -- tables -------------------------------------------------------------------------
     def _refresh_tables(self):

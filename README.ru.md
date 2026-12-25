@@ -11,6 +11,9 @@
 
 ## Возможности
 
+- **Новое в 0.13** (IPv6-multicast): членство MLD, MLD snooping на коммутаторе и маршрутизация в стиле
+  PIM6 (`ipv6 multicast-routing`) — аналог IGMP/PIM для IPv6. Новый тип проверки лаб `mcast` убеждается, что
+  поток доходит до приёмника, а готовая лаба **39 «Multicast: маршрутизация групп»** это использует.
 - **Новое в 0.12** (CLI для VXLAN в стиле NX-OS): VTEP теперь настраивается и из CLI коммутатора, не только
   из панели — `vlan 10 / vn-segment 5000`, `interface nve1` с `source-interface`, `host-reachability protocol
   bgp` (EVPN), `member vni` и `ingress-replication ... peer-ip`; состояние — `show nve peers` / `show nve vni`.

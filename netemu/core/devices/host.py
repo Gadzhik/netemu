@@ -38,6 +38,8 @@ class Host(IpStack, Ip6Stack, Device):
         self.dns_expiry: dict[str, float] = {}      # name -> virtual ms when its TTL runs out
         self.mcast_groups: set[IPv4Address] = set()  # IGMP: joined multicast groups
         self.mcast_rx: dict[str, int] = {}          # group -> multicast datagrams received
+        self.mcast_groups6: set = set()             # MLD: joined IPv6 multicast groups
+        self.mcast_rx6: dict[str, int] = {}
 
     # -- IGMP multicast membership -----------------------------------------------------------
     def join_group(self, group) -> None:
@@ -85,6 +87,61 @@ class Host(IpStack, Ip6Stack, Device):
             pkt = IPv4Packet(self.nic.ip.ip, g, self.default_ttl, data,
                              protocol=getattr(data, "protocol", 17), ident=next(self._ip_ident))
             self.send_ip(pkt)
+        for i in range(count):
+            self.engine.schedule(i * interval_ms, shoot, i)
+
+    # -- MLD multicast membership (IPv6) -----------------------------------------------------
+    def join_group6(self, group) -> None:
+        """Subscribe to an IPv6 multicast group and announce it with an MLD report."""
+        from ipaddress import IPv6Address
+        g = group if isinstance(group, IPv6Address) else IPv6Address(str(group))
+        self.mcast_groups6.add(g)
+        self._mld("report", g)
+
+    def leave_group6(self, group) -> None:
+        from ipaddress import IPv6Address
+        g = group if isinstance(group, IPv6Address) else IPv6Address(str(group))
+        self.mcast_groups6.discard(g)
+        self.mcast_rx6.pop(str(g), None)
+        self._mld("done", g)
+
+    def _mld(self, kind, group) -> None:
+        from ..stack.ipv6 import (ALL_ROUTERS, MLD_DONE, MLD_REPORT, Icmp6Packet, IPv6Packet, mcast_mac)
+        if not self.nic.is_up:
+            return
+        src = self.link_local(self.nic)
+        if src is None:
+            return
+        dst = ALL_ROUTERS if kind == "done" else group
+        mld = Icmp6Packet(MLD_DONE if kind == "done" else MLD_REPORT, target=group)
+        self._send6_on(self.nic, IPv6Packet(src.ip, dst, 1, mld), mac=mcast_mac(dst))
+
+    def extra_groups6(self, port) -> set:
+        return set(self.mcast_groups6)
+
+    def on_multicast6(self, pkt, port) -> None:
+        from ..stack.ipv6 import Icmp6Packet, MLD_QUERY, MLD_REPORT, MLD_DONE
+        m = pkt.payload
+        if isinstance(m, Icmp6Packet) and m.type in (MLD_QUERY, MLD_REPORT, MLD_DONE):
+            return                                      # MLD control, not a data stream
+        if pkt.dst in self.mcast_groups6:
+            self.mcast_rx6[str(pkt.dst)] = self.mcast_rx6.get(str(pkt.dst), 0) + 1
+            return
+        super().on_multicast6(pkt, port)
+
+    def send_multicast6(self, group, count: int = 1, interval_ms: float = 1000.0):
+        """Originate an IPv6 multicast stream (UDP) to *group*."""
+        from ipaddress import IPv6Address
+        from ..stack.ipv6 import IPv6Packet, mcast_mac
+        from ..packets import UdpDatagram
+        g = group if isinstance(group, IPv6Address) else IPv6Address(str(group))
+        src = self.link_local(self.nic)
+        if src is None or not self.nic.is_up:
+            return
+
+        def shoot(_i):
+            pkt = IPv6Packet(src.ip, g, 255, UdpDatagram(5000, 5000, b"mcast6"), next_header=17)
+            self._send6_on(self.nic, pkt, mac=mcast_mac(g))
         for i in range(count):
             self.engine.schedule(i * interval_ms, shoot, i)
 
@@ -303,6 +360,8 @@ class Host(IpStack, Ip6Stack, Device):
             cfg["dns_alt"] = [str(x) for x in self.dns_server_list[1:]]
         if self.mcast_groups:
             cfg["mcast_groups"] = sorted(str(g) for g in self.mcast_groups)
+        if self.mcast_groups6:
+            cfg["mcast_groups6"] = sorted(str(g) for g in self.mcast_groups6)
         from ..security import malware
         malware.to_config(self, cfg)
         return cfg
@@ -322,6 +381,9 @@ class Host(IpStack, Ip6Stack, Device):
         self.dns_alt = [IPv4Address(x) for x in cfg.get("dns_alt", [])]
         self.mcast_groups = {IPv4Address(g) for g in cfg.get("mcast_groups", [])}
         self.mcast_rx = {}
+        from ipaddress import IPv6Address as _V6
+        self.mcast_groups6 = {_V6(g) for g in cfg.get("mcast_groups6", [])}
+        self.mcast_rx6 = {}
         from ..security import malware
         malware.apply_config(self, cfg)
         self.nic._slaac = set()
@@ -331,6 +393,8 @@ class Host(IpStack, Ip6Stack, Device):
             self.engine.schedule(300.0, self.start_dhcp)        # re-acquire the lease after loading
         for g in list(self.mcast_groups):
             self.engine.schedule(400.0, self._igmp, "report", g)  # re-announce IGMP membership
+        for g in list(self.mcast_groups6):
+            self.engine.schedule(500.0, self._mld, "report", g)   # re-announce MLD membership
 
 
 class Server(Host):

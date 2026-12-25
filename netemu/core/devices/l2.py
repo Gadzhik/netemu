@@ -246,32 +246,55 @@ class Switch(Router):
         for p in self.l2_ports():
             peer = p.peer
             dev = peer.device if peer is not None else None
-            if dev is not None and getattr(dev, "mcast_routing", False) and p.vlan_out(vlan)[0]:
+            routes_mcast = getattr(dev, "mcast_routing", False) or getattr(dev, "mcast_routing6", False)
+            if dev is not None and routes_mcast and p.vlan_out(vlan)[0]:
                 out.append(p)
         return out
 
+    def _snoop_membership(self, frame):
+        """(group MacAddress, join?) from an IGMP (IPv4) or MLD (IPv6) report/leave, else None."""
+        if frame.ethertype == "IPv4":
+            from ..packets import PROTO_IGMP, IPv4Packet, IgmpPacket
+            from ..addresses import multicast_mac
+            pkt = frame.payload
+            if not isinstance(pkt, IPv4Packet) or pkt.protocol != PROTO_IGMP:
+                return None
+            igmp = pkt.payload
+            if not isinstance(igmp, IgmpPacket) or igmp.group is None or igmp.kind == "query":
+                return None
+            return multicast_mac(igmp.group), igmp.kind == "report"
+        if frame.ethertype == "IPv6":
+            from ..stack.ipv6 import Icmp6Packet, IPv6Packet, MLD_DONE, MLD_REPORT, mcast_mac
+            pkt = frame.payload
+            if not isinstance(pkt, IPv6Packet):
+                return None
+            m = pkt.payload
+            if not isinstance(m, Icmp6Packet) or m.type not in (MLD_REPORT, MLD_DONE) or m.target is None:
+                return None
+            return mcast_mac(m.target), m.type == MLD_REPORT
+        return None
+
     def _igmp_snoop(self, frame, port, vlan) -> bool:
-        """Learn/forget a member port from an IGMP report/leave. Returns True when consumed."""
-        from ..packets import PROTO_IGMP, IPv4Packet, IgmpPacket
-        if not self.igmp_snooping or frame.ethertype != "IPv4":
+        """Learn/forget a member port from an IGMP/MLD report/leave. Returns True when consumed."""
+        if not self.igmp_snooping:
             return False
-        pkt = frame.payload
-        if not isinstance(pkt, IPv4Packet) or pkt.protocol != PROTO_IGMP:
+        info = self._snoop_membership(frame)
+        if info is None:
             return False
-        igmp = pkt.payload
-        if not isinstance(igmp, IgmpPacket) or igmp.group is None:
-            return False
-        from ..addresses import multicast_mac
-        key = (vlan, multicast_mac(igmp.group))
+        group_mac, joining = info
+        key = (vlan, group_mac)
         members = self.mcast_snoop.setdefault(key, set())
-        if igmp.kind == "report":
+        if joining:
             members.add(port)
-        elif igmp.kind == "leave":
+        else:
             members.discard(port)
             if not members:
                 self.mcast_snoop.pop(key, None)
-        else:
-            return False                               # queries flood normally
+        for p in self._mrouter_ports(vlan):            # the querier must hear memberships
+            if p is not port and p.is_up and self.forwarding(p):
+                member, tag = p.vlan_out(vlan)
+                if member:
+                    p.send(frame if frame.vlan == tag else replace(frame, vlan=tag))
         for p in self._mrouter_ports(vlan):            # the querier must hear memberships
             if p is not port and p.is_up and self.forwarding(p):
                 member, tag = p.vlan_out(vlan)

@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.12.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.13.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -52,7 +52,7 @@ python -m venv .venv
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
 .venv/Scripts/python -m pytest -q tests                # ~500 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
-.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 38 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py)
+.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 39 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py, 39: labs_multicast.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
 .venv/Scripts/python tools/build.py                    # PyInstaller build -> release/ (zip; setup.exe via Inno Setup)
 ```
@@ -304,6 +304,20 @@ python -m venv .venv
     render_running emits the vlan/vn-segment + `interface nve1` block so `show run` + startup replay
     round-trip. Tests in `tests/test_vxlan.py`; a `switch` example in docs/*/vxlan.md (reader guidance —
     not doc-tested since vxlan.md is not a vendor page; the CLI is covered by the unit test instead).
+17. **0.13.0, IPv6 multicast (MLD / PIM6) + multicast lab + `mcast` check**: mirrors the IPv4 multicast
+    work in the IPv6 stack. `stack/ipv6.py`: MLD types (130/131/132), `on_multicast6(pkt, port)` hook
+    (default: deliver to a joined group so NDP keeps working); `handle_ip6_frame` routes multicast through
+    it. Host: `mcast_groups6`/`mcast_rx6`, `join_group6`/`leave_group6` (send MLD reports via `_mld`),
+    `extra_groups6`, `on_multicast6` (counts data, ignores MLD control), `send_multicast6`; persists
+    `mcast_groups6` and re-announces on load. Router: `mcast_routing6` (persists, separate from v4), `mroute6`,
+    `on_multicast6` (learn oifs from MLD, replicate data hlim-1). Switch `_igmp_snoop` refactored to
+    `_snoop_membership` handling both IGMP (IPv4) and MLD (IPv6); `_mrouter_ports` checks either routing flag.
+    Cisco `ipv6 multicast-routing` (handler `ipv6_multicast_routing`, render_running emits it). Multicast
+    panel routes an IPv6 group (contains `:`) through the v6 methods; routing toggle sets both flags. New lab
+    check **`mcast <src> <group> <member>`** (`lab._mcast`, NEED 3) — streams and verifies receipt, v4 or v6;
+    lab **39** (`tools/labs_multicast.py`, `make_labs.py` wired in). Tests `tests/test_multicast6.py` +
+    `mcast`/lab tests in `test_multicast.py`. Docs `docs/*/multicast.md` gained MLD/PIM6 + lab sections.
+    Simplified like IPv4: MLD queriers, membership timers and real PIM6 packets are not modelled.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

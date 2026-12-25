@@ -29,6 +29,9 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.13** (IPv6 multicast): MLD membership, MLD snooping on the switch and PIM6-style routing
+  (`ipv6 multicast-routing`) — the IPv6 counterpart of IGMP/PIM. A new lab-check type `mcast` verifies a
+  stream reaches a receiver, and ready-made lab **39 "Multicast: routing group traffic"** uses it.
 - **New in 0.12** (NX-OS-style VXLAN CLI): configure a VTEP from the switch CLI, not only the panel —
   `vlan 10 / vn-segment 5000`, `interface nve1` with `source-interface`, `host-reachability protocol bgp`
   (EVPN), `member vni` and `ingress-replication ... peer-ip`; inspect with `show nve peers` / `show nve vni`.

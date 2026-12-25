@@ -50,6 +50,20 @@ show ip mroute
 show ip igmp groups
 ```
 
+## IPv6 multicast (MLD and PIM6)
+
+IPv6 multicast works the same way with MLD (Multicast Listener Discovery) in place of IGMP:
+
+- a host joins an IPv6 group (for example `ff0e::1234`) and announces it with an **MLD report**;
+- the switch does **MLD snooping** and hands the group only to the ports that reported it (link-local groups such as `ff02::` always flood, which keeps NDP working);
+- the router forwards IPv6 multicast between segments once `ipv6 multicast-routing` is on, learning the outgoing interfaces from the MLD reports (PIM6-style, computed like IGMP/PIM).
+
+Enable it on the router with `ipv6 multicast-routing`. In the Multicast panel an IPv6 group address (one containing `:`) is handled through MLD automatically.
+
+## The ready-made lab
+
+Lab **39 "Multicast: routing group traffic"** puts this together: a source streams to `239.1.1.10`, two receivers sit on another segment behind a router, and the task is to turn on multicast routing so one copy of the stream reaches both receivers.
+
 ## Model limitations
 
 - The distribution tree and the outgoing-interface list are computed from IGMP membership directly (as STP is computed centrally). PIM messages between routers (join/prune, RP election, SPT switchover) are not sent as packets -- the result is modelled: sparse mode routing "to where the members are".

@@ -872,6 +872,7 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `ip explicit-path name WORD` | Explicit path name |
 | `ip explicit-path name WORD enable` | Enable the path |
 | `[no] ipv6 unicast-routing` | Enable unicast routing |
+| `[no] ipv6 multicast-routing` | Enable IPv6 multicast routing (PIM6) |
 | `[no] ipv6 route X:X:X:X::X/<0-128>` | IPv6 prefix |
 | `[no] ipv6 route X:X:X:X::X/<0-128> X:X:X:X::X` | IPv6 address of next-hop |
 | `[no] ipv6 route X:X:X:X::X/<0-128> IFACE` | Outgoing interface |
@@ -1331,6 +1332,7 @@ show ip arp inspection
 | `ip arp inspection vlan WORD` | vlan range |
 | `ip source binding H.H.H vlan <1-4094> A.B.C.D interface IFACE` | Interface |
 | `[no] ipv6 unicast-routing` | Enable unicast routing |
+| `[no] ipv6 multicast-routing` | Enable IPv6 multicast routing (PIM6) |
 | `[no] ipv6 route X:X:X:X::X/<0-128>` | IPv6 prefix |
 | `[no] ipv6 route X:X:X:X::X/<0-128> X:X:X:X::X` | IPv6 address of next-hop |
 | `[no] ipv6 route X:X:X:X::X/<0-128> IFACE` | Outgoing interface |

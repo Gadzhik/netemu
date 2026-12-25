@@ -1,0 +1,329 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "28069c31bfd5",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 400,
+   "y": 120,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "10.0.1.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.0.2.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "startup": null
+  },
+  {
+   "id": "7af69fbe5c90",
+   "model": "cisco-2960",
+   "name": "SW1",
+   "x": 400,
+   "y": 300,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Switch",
+    "interfaces": {
+     "FastEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/3": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/4": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/5": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/6": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/7": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/8": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/9": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/10": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/11": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/12": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/13": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/14": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/15": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/16": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/17": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/18": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/19": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/20": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/21": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/22": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/23": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/24": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     }
+    }
+   },
+   "startup": null
+  },
+  {
+   "id": "581942d5bfd2",
+   "model": "pc",
+   "name": "SRC",
+   "x": 180,
+   "y": 120,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "SRC",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "10.0.1.10/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "10.0.1.1",
+    "dns": null
+   },
+   "startup": null
+  },
+  {
+   "id": "bf0403139870",
+   "model": "pc",
+   "name": "RX1",
+   "x": 300,
+   "y": 460,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "RX1",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "10.0.2.11/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "10.0.2.1",
+    "dns": null,
+    "mcast_groups": [
+     "239.1.1.10"
+    ]
+   },
+   "startup": null
+  },
+  {
+   "id": "e0b6b869d51b",
+   "model": "pc",
+   "name": "RX2",
+   "x": 520,
+   "y": 460,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "RX2",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "10.0.2.12/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "10.0.2.1",
+    "dns": null,
+    "mcast_groups": [
+     "239.1.1.10"
+    ]
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "581942d5bfd2",
+    "FastEthernet0"
+   ],
+   "b": [
+    "28069c31bfd5",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "28069c31bfd5",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "7af69fbe5c90",
+    "FastEthernet0/24"
+   ]
+  },
+  {
+   "a": [
+    "bf0403139870",
+    "FastEthernet0"
+   ],
+   "b": [
+    "7af69fbe5c90",
+    "FastEthernet0/1"
+   ]
+  },
+  {
+   "a": [
+    "e0b6b869d51b",
+    "FastEthernet0"
+   ],
+   "b": [
+    "7af69fbe5c90",
+    "FastEthernet0/2"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "Multicast: маршрутизация групп",
+  "text": "**Маршрутизация multicast.** Сервер SRC (10.0.1.10) раздаёт видеопоток на группу 239.1.1.10. Приёмники RX1 и RX2 находятся в другом сегменте (10.0.2.0/24) за маршрутизатором R1. Обычный (unicast) обмен между сегментами настроен, но поток до приёмников не доходит: по умолчанию R1 не пересылает multicast.\n\n1. Откройте **«Инструменты → Multicast»** (`Ctrl+Shift+U`) и посмотрите, что приёмники вступают в группу (IGMP), но на R1 нет маршрутов multicast.\n2. Включите на R1 маршрутизацию multicast: в CLI `configure terminal` → `ip multicast-routing`, на обоих интерфейсах — `ip pim sparse-dense-mode`. Либо включите маршрутизацию multicast в панели Multicast.\n3. Запустите поток с SRC на 239.1.1.10 и убедитесь, что оба приёмника его получают. Коммутатор SW1 за счёт IGMP snooping отдаёт поток только подписанным портам.\n\nПочему одна копия потока от R1 доходит до обоих приёмников, а не по копии на каждого?",
+  "checks": [
+   "mcast SRC 239.1.1.10 RX1 | RX1 получает поток группы 239.1.1.10",
+   "mcast SRC 239.1.1.10 RX2 | RX2 получает тот же поток"
+  ],
+  "translations": {
+   "en": {
+    "title": "Multicast: routing group traffic",
+    "text": "**Multicast routing.** The SRC server (10.0.1.10) streams video to group 239.1.1.10. The receivers RX1 and RX2 sit on another segment (10.0.2.0/24) behind router R1. Ordinary (unicast) connectivity between the segments is configured, but the stream never reaches the receivers: by default R1 does not forward multicast.\n\n1. Open **Tools -> Multicast** (`Ctrl+Shift+U`) and see that the receivers join the group (IGMP) but R1 has no multicast routes.\n2. Turn on multicast routing on R1: in the CLI `configure terminal` -> `ip multicast-routing`, and on both interfaces `ip pim sparse-dense-mode`. Or toggle multicast routing in the Multicast panel.\n3. Start the stream from SRC to 239.1.1.10 and check that both receivers get it. Thanks to IGMP snooping, switch SW1 hands the stream only to the subscribed ports.\n\nWhy does a single copy of the stream from R1 reach both receivers instead of one copy per receiver?",
+    "checks": [
+     "RX1 receives the 239.1.1.10 group stream",
+     "RX2 receives the same stream"
+    ]
+   }
+  },
+  "solution": "R1 по умолчанию не пересылает multicast; команда ip multicast-routing включает это, и R1 раздаёт поток группы в сегмент приёмников.",
+  "script": {
+   "R1": "enable\nconfigure terminal\nip multicast-routing\ninterface gi0/0\nip pim sparse-dense-mode\ninterface gi0/1\nip pim sparse-dense-mode\nend"
+  }
+ }
+}
