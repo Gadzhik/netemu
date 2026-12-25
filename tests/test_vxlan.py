@@ -62,6 +62,27 @@ def test_underlay_still_routes():
     assert sw1.vtep_src == IPv4Address("10.0.0.1")
 
 
+def test_evpn_distributes_mac_ip_and_suppresses_arp():
+    t, sw1, sw2, a, b = build()
+    sw1.evpn = sw2.evpn = True
+    assert ping(a, "192.168.50.2")
+    # the control plane advertised each host's MAC/IP to the other VTEP
+    assert sw1.evpn_arp.get((VNI, IPv4Address("192.168.50.2"))) is not None
+    assert sw2.evpn_arp.get((VNI, IPv4Address("192.168.50.1"))) is not None
+    # ARP suppression: A asks for B again -> SW1 answers locally from the EVPN table
+    from test_vlan import ping as _ping
+    a.arp.clear()
+    assert _ping(None, a, "192.168.50.2").received == 4
+
+
+def test_evpn_round_trips():
+    t, sw1, sw2, a, b = build()
+    sw1.evpn = True
+    t2 = topology_from_dict(topology_to_dict(t), Topology())
+    assert t2.devices[sw1.id].evpn is True
+    assert t2.devices[sw2.id].evpn is False
+
+
 def test_vxlan_survives_save_load():
     t, sw1, sw2, a, b = build()
     t2 = topology_from_dict(topology_to_dict(t), Topology())

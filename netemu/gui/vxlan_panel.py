@@ -8,9 +8,9 @@ remote-MAC table fill as the overlay carries traffic.
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import (QComboBox, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+                               QLineEdit, QMessageBox, QPushButton, QSpinBox, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ..i18n import tr
 
@@ -44,6 +44,9 @@ class VxlanPanel(QWidget):
         b_src = QPushButton(tr("Задать"))
         b_src.clicked.connect(self._set_src)
         row.addWidget(b_src)
+        self.evpn_chk = QCheckBox(tr("EVPN (анонс MAC/IP, подавление ARP)"))
+        self.evpn_chk.toggled.connect(self._toggle_evpn)
+        row.addWidget(self.evpn_chk)
         lay.addLayout(row)
 
         box = QGroupBox(tr("Добавить отображение VNI"))
@@ -117,8 +120,18 @@ class VxlanPanel(QWidget):
     def _sw_changed(self):
         d = self._dev()
         self.src.setText(str(d.vtep_src) if d is not None and d.vtep_src is not None else "")
+        self.evpn_chk.blockSignals(True)
+        self.evpn_chk.setChecked(bool(getattr(d, "evpn", False)))
+        self.evpn_chk.setEnabled(d is not None)
+        self.evpn_chk.blockSignals(False)
         self._fill_table()
         self._refresh_learned()
+
+    def _toggle_evpn(self, on):
+        d = self._dev()
+        if d is not None:
+            d.evpn = bool(on)
+            self.window.ctl.engine.emit("device_changed", d)
 
     def _set_src(self):
         d = self._dev()

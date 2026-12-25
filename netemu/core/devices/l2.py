@@ -77,6 +77,9 @@ class Switch(Router):
         self.vxlan: dict[int, dict] = {}
         self.vtep_src = None                 # local VTEP source IP (IPv4Address)
         self.vxlan_remote: dict = {}         # (vni, inner MacAddress) -> remote VTEP IP (flood-and-learn)
+        self.evpn = False                    # EVPN control plane: advertise MAC/IP instead of flooding
+        self.evpn_local: dict = {}           # (vni, MacAddress) -> local host IP (advertised to peers)
+        self.evpn_arp: dict = {}             # (vni, IPv4Address) -> MacAddress (remote, for ARP suppression)
         from .stp import Stp
         self.stp = Stp(self)
         from ..packets import VXLAN_PORT
@@ -300,6 +303,10 @@ class Switch(Router):
         vni, cfg = self._vni_for_vlan(vlan)
         if cfg is None or self.vtep_src is None:
             return
+        if self.evpn:
+            self._evpn_local_learn(vni, frame, cfg)
+            if self._evpn_arp_suppress(frame, vlan, vni):
+                return                                 # answered locally from the EVPN table
         learned = None if frame.dst.is_broadcast or frame.dst.is_multicast \
             else self.vxlan_remote.get((vni, frame.dst))
         peers = [learned] if learned is not None else list(cfg.get("peers", []))
@@ -312,6 +319,49 @@ class Switch(Router):
             pkt = IPv4Packet(self.vtep_src, peer, self.default_ttl, udp,
                              protocol=PROTO_UDP, ident=next(self._ip_ident))
             self.send_ip(pkt)
+
+    # -- EVPN control plane (proactive MAC/IP distribution + ARP suppression) ----------------
+    def _peer_vtep(self, peer_ip):
+        topo = getattr(self.engine, "topology", None)
+        if topo is None:
+            return None
+        return next((d for d in topo.devices.values()
+                     if getattr(d, "evpn", False) and getattr(d, "vtep_src", None) == peer_ip), None)
+
+    def _evpn_local_learn(self, vni, frame, cfg) -> None:
+        """Learn a local host's MAC (and IP from ARP) and advertise it to EVPN peers."""
+        if frame.src.is_broadcast or frame.src.is_multicast:
+            return
+        from ..packets import ETH_ARP
+        ip = None
+        if frame.ethertype == ETH_ARP and getattr(frame.payload, "sender_ip", None) is not None:
+            ip = frame.payload.sender_ip
+        prev = self.evpn_local.get((vni, frame.src), "none")
+        if prev == ip and (vni, frame.src) in self.evpn_local:
+            return                                     # already advertised, nothing new
+        self.evpn_local[(vni, frame.src)] = ip
+        for peer_ip in cfg.get("peers", []):
+            peer = self._peer_vtep(peer_ip)
+            if peer is not None:
+                peer._evpn_remote_learn(vni, frame.src, ip, self.vtep_src)
+
+    def _evpn_remote_learn(self, vni, mac, ip, from_vtep) -> None:
+        self.vxlan_remote[(vni, mac)] = from_vtep      # control-plane MAC reachability (no flooding)
+        if ip is not None:
+            self.evpn_arp[(vni, ip)] = mac
+
+    def _evpn_arp_suppress(self, frame, vlan, vni) -> bool:
+        """Answer an ARP request locally from the EVPN table instead of flooding the overlay."""
+        from ..packets import ETH_ARP, ArpPacket, EthernetFrame
+        arp = frame.payload
+        if frame.ethertype != ETH_ARP or getattr(arp, "op", "") != "request":
+            return False
+        mac = self.evpn_arp.get((vni, arp.target_ip))
+        if mac is None:
+            return False
+        reply = ArpPacket("reply", mac, arp.target_ip, arp.sender_mac, arp.sender_ip)
+        self._flood_local(EthernetFrame(mac, frame.src, ETH_ARP, reply), vlan)
+        return True
 
     def _vxlan_receive(self, pkt, port) -> None:
         """Decapsulate a VXLAN packet and inject the inner frame into the local segment."""
@@ -472,6 +522,8 @@ class Switch(Router):
                             for vni, c in self.vxlan.items()}
             if self.vtep_src is not None:
                 cfg["vtep_src"] = str(self.vtep_src)
+            if self.evpn:
+                cfg["evpn"] = True
         from ..security import l2attack
         l2attack.to_config(self, cfg)
         return cfg
@@ -492,7 +544,10 @@ class Switch(Router):
         self.vxlan = {int(vni): {"vlan": c.get("vlan"), "peers": [IPv4Address(p) for p in c.get("peers", [])]}
                       for vni, c in cfg.get("vxlan", {}).items()}
         self.vtep_src = IPv4Address(cfg["vtep_src"]) if cfg.get("vtep_src") else None
+        self.evpn = bool(cfg.get("evpn", False))
         self.vxlan_remote = {}
+        self.evpn_local = {}
+        self.evpn_arp = {}
         from ..security import l2attack
         l2attack.apply_config(self, cfg)
         super().apply_config(cfg)

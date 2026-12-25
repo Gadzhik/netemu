@@ -29,6 +29,12 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.11** (EVPN control plane for VXLAN):
+  - tick **EVPN** on a VTEP and it advertises its local MAC/IP bindings to the peer VTEPs up front
+    (EVPN type-2 style), so remote MACs are known without data-plane flooding;
+  - **ARP suppression**: a VTEP answers an ARP request locally from the EVPN table instead of flooding it
+    across the overlay — much less broadcast noise in a stretched L2 domain;
+  - toggle in Tools → VXLAN; the EVPN flag round-trips through the project file ([guide](docs/en/vxlan.md)).
 - **New in 0.10** (VXLAN overlay):
   - **VXLAN**: a switch VTEP wraps L2 frames in VXLAN/UDP (VNI) and tunnels them to peer VTEPs over an
     L3 underlay, so hosts in one VNI share a single L2 domain (one subnet) across a routed core;

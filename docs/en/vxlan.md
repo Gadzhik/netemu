@@ -24,9 +24,17 @@ NetEmu models the classic **flood-and-learn** mode (no control protocol):
 
 The panel's "learned remote MACs" table shows which MACs were learned behind which remote VTEP.
 
+## EVPN: the control plane
+
+Flood-and-learn floods broadcast across the whole overlay, and MACs are learned only from traffic. **EVPN** (Ethernet VPN) adds a *control plane*: VTEPs exchange who sits behind them up front, without waiting for traffic. Tick **EVPN** on each VTEP in the panel.
+
+What it gives you in NetEmu:
+- **MAC/IP advertisement** (like EVPN type-2): on learning a local MAC and its IP (from ARP), a VTEP immediately tells its peers. Their remote-MAC tables fill without flooding -- unicast to a remote host goes straight to the right VTEP.
+- **ARP suppression**: if a VTEP already knows the requested host's IP, it answers the ARP request locally, so the request is not flooded across the overlay. This noticeably cuts broadcast noise in large L2 domains.
+
 ## Model limitations
 
-- Only static flood-and-learn with ingress replication is implemented. The **EVPN** control plane (BGP advertising MAC/IP, type-2/type-5 routes, ARP suppression, the distributed gateway) is not modelled -- MAC bindings are learned from traffic, not distributed by BGP.
+- EVPN is modelled in a simplified way: MAC/IP advertisements pass between VTEPs directly (computed, like STP), not as real BGP updates in the l2vpn evpn family. Type-3/type-5 routes, the distributed anycast gateway and routing between different VNIs are not implemented.
 - The VTEP lives on a switch (as in real life, on an L3 switch). Configuration is through the panel; there is no dedicated VXLAN CLI (NX-OS `interface nve`) yet.
 - The VXLAN header carries the VNI and the inner frame; the UDP port is 4789; extra fields (flags, reserved bits) are not modelled.
 - Routing between different VNIs (an overlay L3 gateway) is not implemented -- VXLAN here stretches a single L2 segment.

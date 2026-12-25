@@ -880,4 +880,5 @@ EN: dict[str, str] = {
     "Выученные удалённые MAC (flood-and-learn):": "Learned remote MACs (flood-and-learn):",
     "Удалённый VTEP": "Remote VTEP",
     "Неверный IP-адрес.": "Invalid IP address.",
+    "EVPN (анонс MAC/IP, подавление ARP)": "EVPN (MAC/IP advertisement, ARP suppression)",
 }
