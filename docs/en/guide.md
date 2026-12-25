@@ -16,6 +16,7 @@ Help topics:
 - [L2 attacks and switch defences](l2.md)
 - [Network automation (NetOps)](automation.md)
 - [Observability and diagnostics](observability.md)
+- [Multicast: IGMP, snooping and PIM](multicast.md)
 
 ## Quick start
 
@@ -265,6 +266,10 @@ The "LAN attacker" device (palette group Attacks) runs data-link attacks with re
 
 **Tools → Observability** (`Ctrl+Shift+O`) shows what is going on in the network: the Flows tab collects IP flows (NetFlow) and the top talkers; Interfaces shows per-port frame counters live; the Connectivity doctor answers why there is no ping by walking the packet's path (interface, address, gateway, ARP, route, ACL). Theory: [Observability and diagnostics](observability.md).
 
+## Multicast (IGMP / PIM)
+
+**Tools → Multicast** (`Ctrl+Shift+U`) drives multicast: hosts join groups (IGMP), switches restrict delivery to members (IGMP snooping), and routers hand the stream between subnets (PIM). The panel lets you join/leave a group, start a stream from a source, enable multicast routing on a router, and watch the snooping and mroute tables. Theory: [Multicast: IGMP, snooping and PIM](multicast.md).
+
 ## Packet analyzer
 
 **Tools → Packet analyzer** (`Ctrl+Shift+W`) captures frames like Wireshark. Choose a cable or *All cables*, press **Start capture** and generate traffic. The display filter takes a protocol name (`icmp`, `arp`, `ospf`, `dhcp`, …), `ip.addr==A`, `ip.src==A`, `ip.dst==A`, `vlan==N`, joined with `and`. Selecting a row shows the headers layer by layer and a hex dump. **Save .pcap…** writes the shown packets to a libpcap file that opens in Wireshark or tcpdump.
@@ -313,6 +318,7 @@ When a lab check fails, the lab panel explains the probable cause: an interface 
 | `Ctrl+Shift+W` / `Ctrl+Shift+P` | Packet analyzer / physical view |
 | `Ctrl+Shift+A` | Automation (configs, jobs) |
 | `Ctrl+Shift+O` | Observability (flows, diagnostics) |
+| `Ctrl+Shift+U` | Multicast (IGMP, PIM) |
 | `Ctrl+F` (in a console) | Find a command |
 | `F6` | Check the lab |
 | `Ctrl+A` | Select all |

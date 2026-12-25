@@ -190,6 +190,9 @@ class MainWindow(QMainWindow):
                                            "Ctrl+Shift+O")
         m.addAction(self.act_observability)
         self.observability_dock = None
+        self.act_multicast = self._act("Multicast (IGMP, PIM)", self.show_multicast, "Ctrl+Shift+U")
+        m.addAction(self.act_multicast)
+        self.multicast_dock = None
 
         m = mb.addMenu(tr("&Вид"))
         self.act_labels = self._act("Подписи портов", self._toggle_labels, checkable=True)
@@ -797,6 +800,19 @@ class MainWindow(QMainWindow):
         self.observability_dock.raise_()
         return self.observability_panel
 
+    def show_multicast(self):
+        from .multicast_panel import MulticastPanel
+        if self.multicast_dock is None:
+            self.multicast_panel = MulticastPanel(self)
+            self.multicast_dock = QDockWidget(tr("Multicast"), self)
+            self.multicast_dock.setObjectName("multicast")
+            self.multicast_dock.setWidget(self.multicast_panel)
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.multicast_dock)
+        self.multicast_panel.refresh()
+        self.multicast_dock.show()
+        self.multicast_dock.raise_()
+        return self.multicast_panel
+
     def show_physical(self):
         from .physical_panel import PhysicalPanel
         if self.physical_dock is None:
@@ -1075,6 +1091,8 @@ class MainWindow(QMainWindow):
             self.automation_panel.shutdown()
         if getattr(self, "observability_dock", None) is not None:
             self.observability_panel.shutdown()
+        if getattr(self, "multicast_dock", None) is not None:
+            self.multicast_panel.shutdown()
         self.close_dialogs()
         self.ctl.shutdown()
         self.scene.dispose()

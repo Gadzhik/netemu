@@ -131,6 +131,13 @@ class IpStack:
     def joined_group(self, ip: IPv4Address) -> bool:
         return False
 
+    def on_multicast(self, pkt: IPv4Packet, port: "Port") -> None:
+        """A multicast datagram arrived. Default: deliver locally to a joined group
+        (this is how routers receive OSPF/RIP/EIGRP). Routers also forward it; hosts
+        count data streams (see the Router and Host overrides)."""
+        if self.joined_group(pkt.dst):
+            self._deliver_local(pkt, port)
+
     def handle_l3_frame(self, frame: EthernetFrame, port: "Port") -> None:
         if frame.ethertype == "IPv6":
             if hasattr(self, "handle_ip6_frame"):
@@ -197,8 +204,7 @@ class IpStack:
         if pkt is None:
             return
         if pkt.dst.is_multicast:
-            if self.joined_group(pkt.dst):
-                self._deliver_local(pkt, port)
+            self.on_multicast(pkt, port)
             return
         if self.owns_ip(pkt.dst) or pkt.dst == LIMITED_BROADCAST or (
                 port.ip is not None and pkt.dst == port.ip.network.broadcast_address):
@@ -264,6 +270,8 @@ class IpStack:
         """Route and transmit *pkt* (forwarded from *in_port*, or local when None).
 
         Returns False when there is no route."""
+        if pkt.dst.is_multicast:
+            return self._send_multicast(pkt, in_port)
         if self.owns_ip(pkt.dst):
             # Loopback to ourselves: deliver after a tiny delay.
             port = self.port_for_own_ip(pkt.dst)
@@ -315,6 +323,22 @@ class IpStack:
         pkt = IPv4Packet(src, dst, self.default_ttl if ttl is None else ttl, payload,
                          ident=next(self._ip_ident))
         return src if self.send_ip(pkt) else None
+
+    def _send_multicast(self, pkt: IPv4Packet, in_port: "Port | None" = None) -> bool:
+        """Originate a locally generated multicast datagram out of every multicast-capable
+        interface (routers forward data via Router.on_multicast instead)."""
+        from ..addresses import multicast_mac
+        mac = multicast_mac(pkt.dst)
+        sent = False
+        for p in self.mcast_source_ports(in_port):
+            self._send_frame(p, mac, ETH_IPV4, pkt)
+            sent = True
+        return sent
+
+    def mcast_source_ports(self, in_port: "Port | None") -> list["Port"]:
+        """Interfaces a locally originated multicast packet leaves on (hosts: the NIC)."""
+        return [p for p in self.ports.values()
+                if p is not in_port and p.is_up and p.ip is not None and not p.is_loopback]
 
     def _send_frame(self, port: "Port", dst_mac, ethertype: str, payload) -> None:
         port.send(EthernetFrame(port.mac, dst_mac, ethertype, payload))

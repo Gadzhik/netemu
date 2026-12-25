@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.8.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.9.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -50,7 +50,7 @@ python -m venv .venv
 ## Everyday commands (all must stay green before finishing a task)
 ```bash
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
-.venv/Scripts/python -m pytest -q tests                # ~482 tests, ~10-20 s, GUI tests off screen
+.venv/Scripts/python -m pytest -q tests                # ~491 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
 .venv/Scripts/python tools/make_labs.py                # rebuild + verify the 38 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
@@ -257,7 +257,25 @@ python -m venv .venv
     `diagnose.ping_hints` to explain a failure). `gui/observability_panel.py` (Tools → Observability,
     Ctrl+Shift+O; Flows/Interfaces/Connectivity-doctor tabs). Docs `docs/*/observability.md` (help topic
     "observability"). No new labs (it is a diagnostic toolset; helps with labs 11-12). Flows are runtime-only
-    (not persisted). Next up: "widen the networks" — VXLAN/EVPN and multicast (IGMP/PIM), requested last.
+    (not persisted).
+13. **0.9.0, multicast (widen the networks, part 1)**: IP multicast end to end. `addresses.multicast_mac`
+    (RFC 1112 01:00:5e + low 23 bits); `packets.IgmpPacket` (report/leave/query, PROTO_IGMP=2). IpStack
+    gains `on_multicast` (default: `_deliver_local` to a joined group — this is how routers still receive
+    OSPF/RIP/EIGRP, so do NOT break that) and `_send_multicast` (originate out every multicast-capable
+    interface). Host: `mcast_groups`/`mcast_rx`, `join_group`/`leave_group` (send IGMP reports),
+    `accepts_mac` for the group MAC, `on_multicast` counts data, `send_multicast(group, count, interval_ms)`.
+    Switch (`devices/l2.py`): `igmp_snooping` (default on), `mcast_snoop` table; `_igmp_snoop` learns member
+    ports from reports and forwards reports to `_mrouter_ports` (peers with `mcast_routing` on); `_mcast_targets`
+    limits a group frame to member+mrouter ports (224.0.0.x link-local always floods). Router: `mcast_routing`
+    (persists), `mroute` (group -> oif set), `on_multicast` learns oifs from IGMP and replicates data (ttl-1,
+    not back out the incoming port = simplified RPF); `accepts_mac` listens to all groups when routing on.
+    Cisco CLI: global `ip multicast-routing`, interface `ip pim sparse-mode`/`dense-mode`/`ip igmp join-group`,
+    `show ip mroute`/`show ip igmp groups` (render_running emits `ip multicast-routing`). GUI
+    `gui/multicast_panel.py` (Tools -> Multicast, Ctrl+Shift+U; join/leave, stream, routing toggle, snoop+mroute
+    tables). Docs `docs/*/multicast.md` (help topic "multicast"); labs 36-38 unchanged (no new lab — would need
+    a new check type). The distribution tree is computed from IGMP membership (like STP is computed centrally);
+    PIM join/prune, RP/SPT and IGMP queriers are not sent as packets. **Still TODO for "widen the networks":
+    VXLAN/EVPN (overlay L2-over-L3).**
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

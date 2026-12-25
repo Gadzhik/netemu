@@ -56,6 +56,12 @@ class MacAddress:
 
 BROADCAST_MAC = MacAddress(0xFFFFFFFFFFFF)
 
+
+def multicast_mac(ip: "IPv4Address") -> MacAddress:
+    """The Ethernet multicast MAC for an IPv4 multicast group (RFC 1112):
+    01:00:5e + the low 23 bits of the group address."""
+    return MacAddress(0x01005E000000 | (int(ip) & 0x7FFFFF))
+
 # Vendor-ish OUIs similar to those seen in Packet Tracer.
 _OUIS = [0x0001_42, 0x0001_63, 0x0002_16, 0x0004_9A, 0x0005_5E, 0x000A_41,
          0x000C_85, 0x0030_F2, 0x0050_0F, 0x0060_2F, 0x0060_5C, 0x00D0_97]

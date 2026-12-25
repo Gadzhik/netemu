@@ -10,6 +10,7 @@ ETH_ARP = "ARP"
 ETH_IPV4 = "IPv4"
 
 PROTO_ICMP = 1
+PROTO_IGMP = 2
 PROTO_OSPF = 89
 
 ICMP_ECHO_REPLY = 0
@@ -23,6 +24,20 @@ ICMP_NAMES = {
     ICMP_ECHO_REQUEST: "Echo Request",
     ICMP_TIME_EXCEEDED: "Time Exceeded",
 }
+
+
+@dataclass(frozen=True)
+class IgmpPacket:
+    """IGMP membership management: a host report/leave or a router query."""
+    kind: str                      # "report" | "leave" | "query"
+    group: Any = None              # IPv4Address of the group (None = general query)
+
+    def layer_lines(self) -> list[str]:
+        g = self.group if self.group is not None else "all groups"
+        return [f"IGMP {self.kind}", f"Group: {g}"]
+
+    def summary(self) -> str:
+        return f"IGMP {self.kind} {self.group if self.group is not None else ''}".rstrip()
 
 
 @dataclass(frozen=True)
@@ -111,7 +126,7 @@ def app_label(l4) -> str:
     return getattr(data, "label", "TCP" if isinstance(l4, TcpSegment) else "UDP")
 
 
-PROTO_NAMES = {PROTO_ICMP: "ICMP", PROTO_OSPF: "OSPF", PROTO_TCP: "TCP", PROTO_UDP: "UDP"}
+PROTO_NAMES = {PROTO_ICMP: "ICMP", PROTO_IGMP: "IGMP", PROTO_OSPF: "OSPF", PROTO_TCP: "TCP", PROTO_UDP: "UDP"}
 
 
 @dataclass(frozen=True)

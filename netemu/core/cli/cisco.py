@@ -820,6 +820,11 @@ class CiscoSession(TreeSession):
                                         handler=lambda s, a, n: s.show_ospf()))
                 ip_children.append(P.kw("protocols", "IP routing protocol process parameters and statistics",
                                         handler=lambda s, a, n: s.show_ip_protocols()))
+                ip_children.append(P.kw("mroute", "IP multicast routing table",
+                                        handler=lambda s, a, n: s.show_ip_mroute()))
+                ip_children.append(P.kw("igmp", "IGMP information",
+                                        P.kw("groups", "IGMP group membership information",
+                                             handler=lambda s, a, n: s.show_ip_igmp_groups())))
                 ip_children.append(P.kw("rip", "IP RIP show commands",
                                         P.kw("database", "IP RIP database", handler=lambda s, a, n: s.show_rip_db())))
                 ip_children.append(P.kw("dhcp", "Show items in the DHCP database",
@@ -1210,6 +1215,8 @@ class CiscoSession(TreeSession):
                                                 negatable=True))),
                                P.kw("routing", "Enable IP routing", handler=lambda s, a, n: s.ip_routing_cmd(not n),
                                     negatable=True),
+                               P.kw("multicast-routing", "Enable IP multicast routing (PIM)",
+                                    handler=lambda s, a, n: s.ip_multicast_routing(not n), negatable=True),
                                *([] if self.is_router else [
                                    P.kw("default-gateway", "Specify default gateway (if not routing IP)",
                                         P.arg(P.IpArg(), "IP address of default gateway",
@@ -1282,6 +1289,20 @@ class CiscoSession(TreeSession):
                                  ospf_num(1, 65535, "Interval after which a neighbor is declared dead",
                                           ("dead-interval", "dead")),
                                  ospf_num(0, 255, "Router priority", ("priority", "priority")),
+                                 negatable=True),
+                            P.kw("pim", "PIM interface commands",
+                                 P.kw("sparse-mode", "Enable PIM sparse-mode operation",
+                                      handler=lambda s, a, n: s.if_pim("sparse-mode", n), negatable=True),
+                                 P.kw("dense-mode", "Enable PIM dense-mode operation",
+                                      handler=lambda s, a, n: s.if_pim("dense-mode", n), negatable=True),
+                                 P.kw("sparse-dense-mode", "Enable PIM sparse-dense-mode operation",
+                                      handler=lambda s, a, n: s.if_pim("sparse-dense-mode", n), negatable=True),
+                                 negatable=True),
+                            P.kw("igmp", "IGMP interface commands",
+                                 P.kw("join-group", "IGMP join multicast group",
+                                      P.arg(P.IpArg(), "IP group address",
+                                            handler=lambda s, a, n: s.if_igmp_join(a[0], n), negatable=True),
+                                      negatable=True),
                                  negatable=True),
                             P.kw("address", "Set the IP address of an interface",
                                  P.arg(P.IpArg(), "IP address",
@@ -2373,6 +2394,54 @@ class CiscoSession(TreeSession):
         from ..addresses import IPv4Address as _A
         self.device.default_gateway = None if negate else _A(ip)
         return None
+
+    def ip_multicast_routing(self, on):
+        self.device.mcast_routing = bool(on)
+        if not on:
+            self.device.mroute.clear()
+        return None
+
+    def if_pim(self, mode, negate):
+        port = getattr(self, "iface", None)
+        if port is not None:
+            port.pim = None if negate else (mode or "sparse-mode")
+        return None
+
+    def if_igmp_join(self, group, negate):
+        from ..addresses import IPv4Address as _A
+        port = getattr(self, "iface", None)
+        if port is None:
+            return None
+        g = _A(group)
+        oifs = self.device.mroute.setdefault(g, set())
+        if negate:
+            oifs.discard(port)
+        else:
+            oifs.add(port)                       # router itself joins on this interface
+        return None
+
+    def show_ip_mroute(self):
+        dev = self.device
+        if not getattr(dev, "mcast_routing", False) and not dev.mroute:
+            return "IP multicast routing is not enabled\n"
+        out = ["IP Multicast Routing Table", "Outgoing interface flags: pruned where no members", ""]
+        if not dev.mroute:
+            out.append("(no groups)")
+        for g in sorted(dev.mroute, key=str):
+            oifs = dev.mroute[g]
+            out.append(f"(*, {g}), {len(oifs)} outgoing interface(s):")
+            for p in sorted(oifs, key=lambda x: x.name):
+                out.append(f"    {p.name}, Forward/Sparse")
+        return "\n".join(out) + "\n"
+
+    def show_ip_igmp_groups(self):
+        dev = self.device
+        out = ["IGMP Connected Group Membership",
+               "Group Address    Interface"]
+        for g in sorted(dev.mroute, key=str):
+            for p in sorted(dev.mroute[g], key=lambda x: x.name):
+                out.append(f"{str(g):<16} {p.name}")
+        return "\n".join(out) + "\n"
 
     def _l2_only(self):
         """IOS refuses L3 settings on switchports (only VLAN interfaces route)."""
@@ -5431,6 +5500,8 @@ def render_running(device, cfg: dict) -> str:
             if name in ospf.get(key, {}):
                 lines.append(f" ip ospf {word} {int(ospf[key][name])}")
         lines.append("!")
+    if cfg.get("mcast_routing"):
+        lines.append("ip multicast-routing")
     if not router and "Vlan1" not in cfg.get("interfaces", {}):
         lines += ["interface Vlan1", " no ip address", " shutdown", "!"]
     if not router:

@@ -73,6 +73,8 @@ class Router(IpStack, Ip6Stack, Device):
         self.eigrp = None           # EigrpProcess when "router eigrp" is configured
         self.isis = None            # IsisProcess when IS-IS is configured
         self.global_router_id: str | None = None   # Junos "routing-options router-id"
+        self.mcast_routing = False                  # "ip multicast-routing" (PIM) enabled
+        self.mroute: dict = {}                      # group (IPv4Address) -> set of outgoing Ports (oif list)
         self.acls: dict = {}                        # name -> security.acl.Acl
         self.firewall: list = []                    # RouterOS /ip firewall filter rules (AclRule)
         self.nat = None                             # security.nat.NatEngine
@@ -491,6 +493,8 @@ class Router(IpStack, Ip6Stack, Device):
     def accepts_mac(self, mac) -> bool:
         from ..routing.ospf import OSPF_MAC
         from ..routing.rip import RIP_MAC
+        if getattr(self, "mcast_routing", False) and mac.is_multicast:
+            return True                                # PIM router listens to all groups
         if self.fhrp.groups and mac in self.fhrp.macs():
             return True
         if self.rip is not None and self.rip.running and mac == RIP_MAC:
@@ -500,6 +504,31 @@ class Router(IpStack, Ip6Stack, Device):
         if getattr(self, "mpls", None) is not None and self.mpls.running and mac.value == 0x01005E000002:
             return True
         return self.ospf is not None and self.ospf.running and mac == OSPF_MAC
+
+    def on_multicast(self, pkt, port) -> None:
+        from ..packets import PROTO_IGMP, IgmpPacket
+        payload = pkt.payload
+        if pkt.protocol == PROTO_IGMP and isinstance(payload, IgmpPacket) and payload.group is not None:
+            # IGMP report/leave from a downstream segment: update this group's oif list.
+            oifs = self.mroute.setdefault(payload.group, set())
+            if payload.kind == "report":
+                oifs.add(port)
+            elif payload.kind == "leave":
+                oifs.discard(port)
+            return
+        super().on_multicast(pkt, port)          # local delivery of OSPF/RIP/EIGRP groups
+        if not self.mcast_routing:
+            return
+        oifs = self.mroute.get(pkt.dst)
+        if not oifs or pkt.ttl <= 1:
+            return
+        from ..addresses import multicast_mac
+        from dataclasses import replace as _replace
+        fwd = _replace(pkt, ttl=pkt.ttl - 1)
+        mac = multicast_mac(pkt.dst)
+        for oif in oifs:                                # replicate to every downstream interface (not the RPF/in one)
+            if oif is not port and oif.is_up and oif.ip is not None:
+                self._send_frame(oif, mac, "IPv4", fwd)
 
     def joined_group(self, ip) -> bool:
         from ..routing.ospf import ALL_SPF_ROUTERS
@@ -857,6 +886,8 @@ class Router(IpStack, Ip6Stack, Device):
             cfg["dhcp_server"] = self.dhcp_server.cfg.to_dict()
         if self.global_router_id:
             cfg["router_id"] = self.global_router_id
+        if self.mcast_routing:
+            cfg["mcast_routing"] = True
         if self.policies:
             cfg["policies"] = {k: dict(v) for k, v in self.policies.items()}
         if self.acls:
@@ -900,6 +931,7 @@ class Router(IpStack, Ip6Stack, Device):
         super().apply_config(cfg)
         self.static_routes = [StaticRoute.from_dict(d) for d in cfg.get("static_routes", [])]
         self.global_router_id = cfg.get("router_id")
+        self.mcast_routing = bool(cfg.get("mcast_routing", False))
         self.policies = {k: dict(v) for k, v in cfg.get("policies", {}).items()}
         from ..security.acl import Acl, AclRule
         from ..security.nat import NatConfig

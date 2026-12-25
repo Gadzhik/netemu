@@ -443,7 +443,7 @@ def test_help_window_shows_guide_and_vendor_pages(qtbot, win, monkeypatch):
     win.act_help.trigger()
     h = win._help
     assert h.isVisible() and "NetEmu" in h.text()
-    assert h.topics.count() == 13
+    assert h.topics.count() == 14
     h.show_topic("mikrotik")
     assert "/ip route add" in h.text() and "/interface disable" in h.text()
     from PySide6.QtCore import QUrl
@@ -1135,3 +1135,32 @@ def test_observability_panel_flows_and_doctor(win):
     win.topology.engine.run(max_time=2000)
     panel._diagnose()
     assert "❌" in panel.doc_out.toPlainText()
+
+
+# -- multicast panel -----------------------------------------------------------
+def test_multicast_panel_join_and_stream(win):
+    from PySide6.QtCore import QPointF
+    from netemu.core.addresses import prefix_to_mask
+    sw = win.view.add_device("cisco-2960", QPointF(0, 0))
+    src = win.view.add_device("pc", QPointF(-150, 0))
+    m = win.view.add_device("pc", QPointF(0, 150))
+    other = win.view.add_device("pc", QPointF(150, 0))
+    for i, h in enumerate((src, m, other), start=1):
+        win.topology.connect(h.nic, sw.get_port(f"Fa0/{i}"))
+        h.set_ip(f"10.0.0.{10 + i}", prefix_to_mask(24))
+    panel = win.show_multicast()
+    panel.host.setCurrentText(m.name)
+    panel.group.setText("239.1.1.1")
+    panel._join()
+    win.topology.engine.run(max_time=1000)
+    panel.src.setCurrentText(src.name)
+    panel.count.setValue(3)
+    panel._send()
+    win.topology.engine.run(max_time=5000)
+    panel._refresh_tables()
+    assert m.mcast_rx.get("239.1.1.1", 0) == 3
+    assert other.mcast_rx.get("239.1.1.1", 0) == 0      # snooping kept the non-member clear
+    assert panel.members.rowCount() >= 1
+    assert panel.state.rowCount() >= 1
+    panel._leave()
+    win.topology.engine.run(max_time=1000)

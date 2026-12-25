@@ -36,6 +36,57 @@ class Host(IpStack, Ip6Stack, Device):
         self.routes: list[tuple[IPv4Network, IPv4Address | None, bool]] = []   # (net, gw, persistent)
         self.dns_cache: dict[str, tuple[IPv4Address, float]] = {}
         self.dns_expiry: dict[str, float] = {}      # name -> virtual ms when its TTL runs out
+        self.mcast_groups: set[IPv4Address] = set()  # IGMP: joined multicast groups
+        self.mcast_rx: dict[str, int] = {}          # group -> multicast datagrams received
+
+    # -- IGMP multicast membership -----------------------------------------------------------
+    def join_group(self, group) -> None:
+        """Subscribe to an IPv4 multicast group and announce it with an IGMP report."""
+        g = group if isinstance(group, IPv4Address) else IPv4Address(str(group))
+        self.mcast_groups.add(g)
+        self._igmp("report", g)
+
+    def leave_group(self, group) -> None:
+        g = group if isinstance(group, IPv4Address) else IPv4Address(str(group))
+        self.mcast_groups.discard(g)
+        self.mcast_rx.pop(str(g), None)
+        self._igmp("leave", g)
+
+    def _igmp(self, kind: str, group) -> None:
+        from ..addresses import multicast_mac
+        from ..packets import PROTO_IGMP, IPv4Packet, IgmpPacket
+        if self.nic.ip is None or not self.nic.is_up:
+            return
+        dst = IPv4Address("224.0.0.2") if kind == "leave" else group   # leave -> all-routers
+        pkt = IPv4Packet(self.nic.ip.ip, dst, 1, IgmpPacket(kind, group),
+                         protocol=PROTO_IGMP, ident=next(self._ip_ident))
+        self.nic.send(EthernetFrame(self.nic.mac, multicast_mac(dst), "IPv4", pkt))
+
+    def joined_group(self, ip) -> bool:
+        return ip in self.mcast_groups
+
+    def accepts_mac(self, mac) -> bool:
+        from ..addresses import multicast_mac
+        return any(multicast_mac(g) == mac for g in self.mcast_groups)
+
+    def on_multicast(self, pkt, port) -> None:
+        if self.joined_group(pkt.dst):
+            self.mcast_rx[str(pkt.dst)] = self.mcast_rx.get(str(pkt.dst), 0) + 1
+
+    def send_multicast(self, group, payload=None, count: int = 1, interval_ms: float = 1000.0):
+        """Originate a multicast stream to *group* (count datagrams, interval apart)."""
+        from ..packets import IPv4Packet, UdpDatagram
+        g = group if isinstance(group, IPv4Address) else IPv4Address(str(group))
+        if self.nic.ip is None or not self.nic.is_up:
+            return
+        data = payload if payload is not None else UdpDatagram(5000, 5000, b"mcast")
+
+        def shoot(_i):
+            pkt = IPv4Packet(self.nic.ip.ip, g, self.default_ttl, data,
+                             protocol=getattr(data, "protocol", 17), ident=next(self._ip_ident))
+            self.send_ip(pkt)
+        for i in range(count):
+            self.engine.schedule(i * interval_ms, shoot, i)
 
     def deliver_protocol(self, pkt, port) -> None:
         from ..security.malware import on_packet
@@ -250,6 +301,8 @@ class Host(IpStack, Ip6Stack, Device):
             cfg["routes"] = [[str(n), str(g) if g else None, p] for n, g, p in self.routes]
         if self.dns_server_list[1:]:
             cfg["dns_alt"] = [str(x) for x in self.dns_server_list[1:]]
+        if self.mcast_groups:
+            cfg["mcast_groups"] = sorted(str(g) for g in self.mcast_groups)
         from ..security import malware
         malware.to_config(self, cfg)
         return cfg
@@ -267,6 +320,8 @@ class Host(IpStack, Ip6Stack, Device):
             self.wifi = dict(cfg.get("wifi") or {"ssid": None, "key": None})
         self.routes = [(IPv4Network(n), IPv4Address(g) if g else None, bool(p)) for n, g, p in cfg.get("routes", [])]
         self.dns_alt = [IPv4Address(x) for x in cfg.get("dns_alt", [])]
+        self.mcast_groups = {IPv4Address(g) for g in cfg.get("mcast_groups", [])}
+        self.mcast_rx = {}
         from ..security import malware
         malware.apply_config(self, cfg)
         self.nic._slaac = set()
@@ -274,6 +329,8 @@ class Host(IpStack, Ip6Stack, Device):
             self.engine.schedule(300.0, self.start_slaac)
         if self.dhcp_enabled:
             self.engine.schedule(300.0, self.start_dhcp)        # re-acquire the lease after loading
+        for g in list(self.mcast_groups):
+            self.engine.schedule(400.0, self._igmp, "report", g)  # re-announce IGMP membership
 
 
 class Server(Host):

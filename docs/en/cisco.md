@@ -624,6 +624,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `show ip ospf interface brief` | Brief summary of OSPF interfaces |
 | `show ip ospf database` | Database summary |
 | `show ip protocols` | IP routing protocol process parameters and statistics |
+| `show ip mroute` | IP multicast routing table |
+| `show ip igmp groups` | IGMP group membership information |
 | `show ip rip database` | IP RIP database |
 | `show ip dhcp binding` | DHCP address bindings |
 | `show ip dhcp pool` | DHCP pools information |
@@ -703,6 +705,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `show ip ospf interface brief` | Brief summary of OSPF interfaces |
 | `show ip ospf database` | Database summary |
 | `show ip protocols` | IP routing protocol process parameters and statistics |
+| `show ip mroute` | IP multicast routing table |
+| `show ip igmp groups` | IGMP group membership information |
 | `show ip rip database` | IP RIP database |
 | `show ip dhcp binding` | DHCP address bindings |
 | `show ip dhcp pool` | DHCP pools information |
@@ -855,6 +859,7 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `ip route vrf WORD A.B.C.D A.B.C.D A.B.C.D` | Forwarding router's address |
 | `ip route vrf WORD A.B.C.D A.B.C.D IFACE` | Exit interface |
 | `ip routing` | Enable IP routing |
+| `ip multicast-routing` | Enable IP multicast routing (PIM) |
 | `ip classless` | Follow classless routing forwarding rules |
 | `ip domain-name WORD` | Default domain name |
 | `ip ssh version <1-2>` | Protocol version |
@@ -973,6 +978,10 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `ip ospf dead-interval <1-65535>` | Interval after which a neighbor is declared dead |
 | `ip ospf priority` | Router priority |
 | `ip ospf priority <0-255>` | Router priority |
+| `ip pim sparse-mode` | Enable PIM sparse-mode operation |
+| `ip pim dense-mode` | Enable PIM dense-mode operation |
+| `ip pim sparse-dense-mode` | Enable PIM sparse-dense-mode operation |
+| `ip igmp join-group A.B.C.D` | IP group address |
 | `ip address` | Set the IP address of an interface |
 | `ip address A.B.C.D A.B.C.D` | IP subnet mask |
 | `ip address A.B.C.D A.B.C.D secondary` | Make this IP address a secondary address |
@@ -1108,6 +1117,8 @@ show ip arp inspection
 | `show ip ospf interface brief` | Brief summary of OSPF interfaces |
 | `show ip ospf database` | Database summary |
 | `show ip protocols` | IP routing protocol process parameters and statistics |
+| `show ip mroute` | IP multicast routing table |
+| `show ip igmp groups` | IGMP group membership information |
 | `show ip rip database` | IP RIP database |
 | `show ip dhcp binding` | DHCP address bindings |
 | `show ip dhcp pool` | DHCP pools information |
@@ -1187,6 +1198,8 @@ show ip arp inspection
 | `show ip ospf interface brief` | Brief summary of OSPF interfaces |
 | `show ip ospf database` | Database summary |
 | `show ip protocols` | IP routing protocol process parameters and statistics |
+| `show ip mroute` | IP multicast routing table |
+| `show ip igmp groups` | IGMP group membership information |
 | `show ip rip database` | IP RIP database |
 | `show ip dhcp binding` | DHCP address bindings |
 | `show ip dhcp pool` | DHCP pools information |
@@ -1304,6 +1317,7 @@ show ip arp inspection
 | `ip route A.B.C.D A.B.C.D IFACE A.B.C.D` | Forwarding router's address |
 | `ip route A.B.C.D A.B.C.D IFACE <1-255>` | Distance metric for this route |
 | `ip routing` | Enable IP routing |
+| `ip multicast-routing` | Enable IP multicast routing (PIM) |
 | `ip default-gateway` | Specify default gateway (if not routing IP) |
 | `ip default-gateway A.B.C.D` | IP address of default gateway |
 | `ip classless` | Follow classless routing forwarding rules |
@@ -1412,6 +1426,10 @@ show ip arp inspection
 | `ip ospf dead-interval <1-65535>` | Interval after which a neighbor is declared dead |
 | `ip ospf priority` | Router priority |
 | `ip ospf priority <0-255>` | Router priority |
+| `ip pim sparse-mode` | Enable PIM sparse-mode operation |
+| `ip pim dense-mode` | Enable PIM dense-mode operation |
+| `ip pim sparse-dense-mode` | Enable PIM sparse-dense-mode operation |
+| `ip igmp join-group A.B.C.D` | IP group address |
 | `ip address` | Set the IP address of an interface |
 | `ip address A.B.C.D A.B.C.D` | IP subnet mask |
 | `ip address A.B.C.D A.B.C.D secondary` | Make this IP address a secondary address |

@@ -29,6 +29,14 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.9** (multicast, widening the network):
+  - IP multicast: hosts join groups with **IGMP**, switches restrict delivery to members with
+    **IGMP snooping** (on by default), and routers forward streams between subnets with **PIM**-style
+    routing that learns its outgoing interfaces from IGMP;
+  - Cisco CLI `ip multicast-routing`, interface `ip pim sparse-mode` / `ip igmp join-group`, and
+    `show ip mroute` / `show ip igmp groups`;
+  - Tools → Multicast (`Ctrl+Shift+U`) to join/leave groups, send a stream, enable multicast routing and
+    watch the snooping and mroute tables ([guide](docs/en/multicast.md)).
 - **New in 0.8** (observability and diagnostics):
   - flow analytics (NetFlow-style): watch IP flows across the network and the top talkers (source,
     destination, protocol, packets, volume); opt-in so there is no cost when off;

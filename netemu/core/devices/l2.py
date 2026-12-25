@@ -70,6 +70,9 @@ class Switch(Router):
         # RouterOS bridge: VLAN tags are ignored until vlan-filtering is enabled
         self.vlan_filtering = True
         self.bridge_vlans: list[dict] = []   # RouterOS /interface bridge vlan table
+        self.igmp_snooping = True            # restrict multicast to members (default on, like real switches)
+        # IGMP snooping table: (vlan, group MacAddress) -> set of member Ports
+        self.mcast_snoop: dict[tuple[int, MacAddress], set] = {}
         from .stp import Stp
         self.stp = Stp(self)
 
@@ -201,10 +204,18 @@ class Switch(Router):
         now = self.engine.now
         if not frame.src.is_broadcast:
             self.mac_table[(vlan, frame.src)] = MacEntry(frame.src, port, now, vlan)
+        if self._igmp_snoop(frame, port, vlan):
+            if self.svis():
+                self._to_l3(frame, vlan)         # let an L3 switch / SVI also see the report
+            return
         if self.svis() and self._to_l3(frame, vlan):
             return
-        entry = None if frame.dst.is_broadcast else self.lookup(frame.dst, vlan)
-        targets = [entry.port] if entry is not None else self.l2_ports()
+        mtargets = self._mcast_targets(frame, port, vlan)
+        if mtargets is not None:
+            targets = mtargets
+        else:
+            entry = None if frame.dst.is_broadcast else self.lookup(frame.dst, vlan)
+            targets = [entry.port] if entry is not None else self.l2_ports()
         for p in targets:
             if p is port or not p.is_up or not self.forwarding(p):
                 continue
@@ -216,6 +227,58 @@ class Switch(Router):
                     if out is None:
                         continue
                 p.send(out if out.vlan == tag else replace(out, vlan=tag))
+
+    # -- IGMP snooping -----------------------------------------------------------------------
+    def _mrouter_ports(self, vlan: int) -> list:
+        """Ports that lead toward a multicast router (the querier); members get a copy too."""
+        out = []
+        for p in self.l2_ports():
+            peer = p.peer
+            dev = peer.device if peer is not None else None
+            if dev is not None and getattr(dev, "mcast_routing", False) and p.vlan_out(vlan)[0]:
+                out.append(p)
+        return out
+
+    def _igmp_snoop(self, frame, port, vlan) -> bool:
+        """Learn/forget a member port from an IGMP report/leave. Returns True when consumed."""
+        from ..packets import PROTO_IGMP, IPv4Packet, IgmpPacket
+        if not self.igmp_snooping or frame.ethertype != "IPv4":
+            return False
+        pkt = frame.payload
+        if not isinstance(pkt, IPv4Packet) or pkt.protocol != PROTO_IGMP:
+            return False
+        igmp = pkt.payload
+        if not isinstance(igmp, IgmpPacket) or igmp.group is None:
+            return False
+        from ..addresses import multicast_mac
+        key = (vlan, multicast_mac(igmp.group))
+        members = self.mcast_snoop.setdefault(key, set())
+        if igmp.kind == "report":
+            members.add(port)
+        elif igmp.kind == "leave":
+            members.discard(port)
+            if not members:
+                self.mcast_snoop.pop(key, None)
+        else:
+            return False                               # queries flood normally
+        for p in self._mrouter_ports(vlan):            # the querier must hear memberships
+            if p is not port and p.is_up and self.forwarding(p):
+                member, tag = p.vlan_out(vlan)
+                if member:
+                    p.send(frame if frame.vlan == tag else replace(frame, vlan=tag))
+        return True
+
+    def _mcast_targets(self, frame, port, vlan):
+        """For a multicast data frame with snooping on, the member + mrouter ports; else None."""
+        if not self.igmp_snooping or not frame.dst.is_multicast:
+            return None
+        if (frame.dst.value >> 24) == 0x01005E and (frame.dst.value & 0xFFFFFF) < 0x100:
+            return None                                # 224.0.0.x link-local control: always flood
+        members = self.mcast_snoop.get((vlan, frame.dst))
+        if not members:
+            return None                                # unknown group: flood (standard behaviour)
+        targets = set(members) | set(self._mrouter_ports(vlan))
+        return [p for p in targets if p in self.l2_ports()]
 
     def _switch_qos(self, frame, port):
         from ..packets import IPv4Packet
