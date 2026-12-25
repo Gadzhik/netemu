@@ -193,6 +193,9 @@ class MainWindow(QMainWindow):
         self.act_multicast = self._act("Multicast (IGMP, PIM)", self.show_multicast, "Ctrl+Shift+U")
         m.addAction(self.act_multicast)
         self.multicast_dock = None
+        self.act_vxlan = self._act("VXLAN (оверлей L2 поверх L3)", self.show_vxlan, "Ctrl+Shift+X")
+        m.addAction(self.act_vxlan)
+        self.vxlan_dock = None
 
         m = mb.addMenu(tr("&Вид"))
         self.act_labels = self._act("Подписи портов", self._toggle_labels, checkable=True)
@@ -813,6 +816,19 @@ class MainWindow(QMainWindow):
         self.multicast_dock.raise_()
         return self.multicast_panel
 
+    def show_vxlan(self):
+        from .vxlan_panel import VxlanPanel
+        if self.vxlan_dock is None:
+            self.vxlan_panel = VxlanPanel(self)
+            self.vxlan_dock = QDockWidget(tr("VXLAN"), self)
+            self.vxlan_dock.setObjectName("vxlan")
+            self.vxlan_dock.setWidget(self.vxlan_panel)
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.vxlan_dock)
+        self.vxlan_panel.refresh()
+        self.vxlan_dock.show()
+        self.vxlan_dock.raise_()
+        return self.vxlan_panel
+
     def show_physical(self):
         from .physical_panel import PhysicalPanel
         if self.physical_dock is None:
@@ -1093,6 +1109,8 @@ class MainWindow(QMainWindow):
             self.observability_panel.shutdown()
         if getattr(self, "multicast_dock", None) is not None:
             self.multicast_panel.shutdown()
+        if getattr(self, "vxlan_dock", None) is not None:
+            self.vxlan_panel.shutdown()
         self.close_dialogs()
         self.ctl.shutdown()
         self.scene.dispose()

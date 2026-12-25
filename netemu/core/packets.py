@@ -121,6 +121,24 @@ class UdpDatagram:
         return [f"Source port: {self.sport}", f"Destination port: {self.dport}"]
 
 
+VXLAN_PORT = 4789
+
+
+@dataclass(frozen=True)
+class VxlanPacket:
+    """VXLAN encapsulation: a VNI and the original Ethernet frame it tunnels."""
+    vni: int
+    frame: Any = None                 # the inner EthernetFrame
+    label = "VXLAN"
+
+    def summary(self) -> str:
+        return f"VXLAN VNI {self.vni}"
+
+    def layer_lines(self) -> list[str]:
+        inner = getattr(self.frame, "src", "?")
+        return [f"VNI: {self.vni}", f"Inner source MAC: {inner}"]
+
+
 def app_label(l4) -> str:
     data = getattr(l4, "data", None)
     return getattr(data, "label", "TCP" if isinstance(l4, TcpSegment) else "UDP")

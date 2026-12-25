@@ -73,8 +73,14 @@ class Switch(Router):
         self.igmp_snooping = True            # restrict multicast to members (default on, like real switches)
         # IGMP snooping table: (vlan, group MacAddress) -> set of member Ports
         self.mcast_snoop: dict[tuple[int, MacAddress], set] = {}
+        # VXLAN VTEP: vni -> {"vlan": vid, "peers": [IPv4Address, ...]}
+        self.vxlan: dict[int, dict] = {}
+        self.vtep_src = None                 # local VTEP source IP (IPv4Address)
+        self.vxlan_remote: dict = {}         # (vni, inner MacAddress) -> remote VTEP IP (flood-and-learn)
         from .stp import Stp
         self.stp = Stp(self)
+        from ..packets import VXLAN_PORT
+        self.bind_udp(VXLAN_PORT, self._vxlan_receive)
 
     # -- VLAN database ---------------------------------------------------------
     def add_vlan(self, vid: int, name: str | None = None) -> None:
@@ -227,6 +233,8 @@ class Switch(Router):
                     if out is None:
                         continue
                 p.send(out if out.vlan == tag else replace(out, vlan=tag))
+        if self.vxlan:
+            self._vxlan_egress(frame, vlan)
 
     # -- IGMP snooping -----------------------------------------------------------------------
     def _mrouter_ports(self, vlan: int) -> list:
@@ -279,6 +287,60 @@ class Switch(Router):
             return None                                # unknown group: flood (standard behaviour)
         targets = set(members) | set(self._mrouter_ports(vlan))
         return [p for p in targets if p in self.l2_ports()]
+
+    # -- VXLAN VTEP (overlay L2 over L3) -----------------------------------------------------
+    def _vni_for_vlan(self, vlan):
+        for vni, cfg in self.vxlan.items():
+            if cfg.get("vlan") == vlan:
+                return vni, cfg
+        return None, None
+
+    def _vxlan_egress(self, frame, vlan) -> None:
+        """Tunnel a bridged frame to the remote VTEPs that share its VNI (ingress replication)."""
+        vni, cfg = self._vni_for_vlan(vlan)
+        if cfg is None or self.vtep_src is None:
+            return
+        learned = None if frame.dst.is_broadcast or frame.dst.is_multicast \
+            else self.vxlan_remote.get((vni, frame.dst))
+        peers = [learned] if learned is not None else list(cfg.get("peers", []))
+        if not peers:
+            return
+        from ..packets import PROTO_UDP, VXLAN_PORT, IPv4Packet, UdpDatagram, VxlanPacket
+        inner = replace(frame, vlan=0)                 # the inner frame travels untagged
+        udp = UdpDatagram(VXLAN_PORT, VXLAN_PORT, VxlanPacket(vni, inner))
+        for peer in peers:
+            pkt = IPv4Packet(self.vtep_src, peer, self.default_ttl, udp,
+                             protocol=PROTO_UDP, ident=next(self._ip_ident))
+            self.send_ip(pkt)
+
+    def _vxlan_receive(self, pkt, port) -> None:
+        """Decapsulate a VXLAN packet and inject the inner frame into the local segment."""
+        udp = pkt.payload
+        vx = getattr(udp, "data", None)
+        from ..packets import VxlanPacket
+        if not isinstance(vx, VxlanPacket):
+            return
+        cfg = self.vxlan.get(vx.vni)
+        if cfg is None or vx.frame is None:
+            return
+        vlan = cfg.get("vlan")
+        if vlan is None or vlan not in self.vlans:
+            return
+        self.vxlan_remote[(vx.vni, vx.frame.src)] = pkt.src   # flood-and-learn the remote MAC
+        self._flood_local(vx.frame, vlan)
+
+    def _flood_local(self, frame, vlan) -> None:
+        """Forward a frame to local physical members of *vlan* only (no VXLAN re-encapsulation)."""
+        entry = None if frame.dst.is_broadcast or frame.dst.is_multicast else self.lookup(frame.dst, vlan)
+        targets = [entry.port] if entry is not None else self.l2_ports()
+        for p in targets:
+            if not p.is_up or not self.forwarding(p):
+                continue
+            member, tag = p.vlan_out(vlan)
+            if member:
+                p.send(frame if frame.vlan == tag else replace(frame, vlan=tag))
+        if self.svis():
+            self._to_l3(frame, vlan)                   # an SVI in this VNI can receive too
 
     def _switch_qos(self, frame, port):
         from ..packets import IPv4Packet
@@ -405,6 +467,11 @@ class Switch(Router):
             cfg["vlan_filtering"] = self.vlan_filtering
             if self.bridge_vlans:
                 cfg["bridge_vlans"] = [dict(e) for e in self.bridge_vlans]
+        if self.vxlan:
+            cfg["vxlan"] = {str(vni): {"vlan": c.get("vlan"), "peers": [str(p) for p in c.get("peers", [])]}
+                            for vni, c in self.vxlan.items()}
+            if self.vtep_src is not None:
+                cfg["vtep_src"] = str(self.vtep_src)
         from ..security import l2attack
         l2attack.to_config(self, cfg)
         return cfg
@@ -422,6 +489,10 @@ class Switch(Router):
                               "option82": ds.get("option82", True)}
         from ..addresses import IPv4Address
         self.default_gateway = IPv4Address(cfg["default_gateway"]) if cfg.get("default_gateway") else None
+        self.vxlan = {int(vni): {"vlan": c.get("vlan"), "peers": [IPv4Address(p) for p in c.get("peers", [])]}
+                      for vni, c in cfg.get("vxlan", {}).items()}
+        self.vtep_src = IPv4Address(cfg["vtep_src"]) if cfg.get("vtep_src") else None
+        self.vxlan_remote = {}
         from ..security import l2attack
         l2attack.apply_config(self, cfg)
         super().apply_config(cfg)

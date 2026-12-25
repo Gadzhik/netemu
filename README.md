@@ -29,6 +29,13 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.10** (VXLAN overlay):
+  - **VXLAN**: a switch VTEP wraps L2 frames in VXLAN/UDP (VNI) and tunnels them to peer VTEPs over an
+    L3 underlay, so hosts in one VNI share a single L2 domain (one subnet) across a routed core;
+  - flood-and-learn with ingress replication: BUM traffic is copied to every peer, and each VTEP learns
+    inner-MAC → remote-VTEP bindings so later unicast goes straight to the right peer;
+  - Tools → VXLAN (`Ctrl+Shift+X`) to set the VTEP source, map VNI → VLAN, list peers and watch the learned
+    remote-MAC table ([guide](docs/en/vxlan.md)). VTEP config round-trips through the project file.
 - **New in 0.9** (multicast, widening the network):
   - IP multicast: hosts join groups with **IGMP**, switches restrict delivery to members with
     **IGMP snooping** (on by default), and routers forward streams between subnets with **PIM**-style

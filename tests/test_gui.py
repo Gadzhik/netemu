@@ -443,7 +443,7 @@ def test_help_window_shows_guide_and_vendor_pages(qtbot, win, monkeypatch):
     win.act_help.trigger()
     h = win._help
     assert h.isVisible() and "NetEmu" in h.text()
-    assert h.topics.count() == 14
+    assert h.topics.count() == 15
     h.show_topic("mikrotik")
     assert "/ip route add" in h.text() and "/interface disable" in h.text()
     from PySide6.QtCore import QUrl
@@ -1164,3 +1164,45 @@ def test_multicast_panel_join_and_stream(win):
     assert panel.state.rowCount() >= 1
     panel._leave()
     win.topology.engine.run(max_time=1000)
+
+
+# -- vxlan panel ---------------------------------------------------------------
+def test_vxlan_panel_configures_overlay(win):
+    from PySide6.QtCore import QPointF
+    from netemu.core.addresses import IPv4Interface
+    from test_vlan import ping as _ping
+    sw1 = win.view.add_device("cisco-2960", QPointF(-200, 0))
+    sw2 = win.view.add_device("cisco-2960", QPointF(200, 0))
+    a = win.view.add_device("pc", QPointF(-350, 0))
+    b = win.view.add_device("pc", QPointF(350, 0))
+    p1, p2 = sw1.physical_ports(), sw2.physical_ports()
+    win.topology.connect(a.nic, p1[0])
+    win.topology.connect(b.nic, p2[0])
+    win.topology.connect(p1[1], p2[1])
+    for sw, acc, up, uip in ((sw1, p1[0], p1[1], "10.0.0.1"), (sw2, p2[0], p2[1], "10.0.0.2")):
+        sw.add_vlan(10)
+        sw.add_vlan(99)
+        acc.mode, acc.pvid, acc.access_vlan = "access", 10, 10
+        up.mode, up.pvid, up.access_vlan = "access", 99, 99
+        sw.add_svi(99).ip = IPv4Interface(uip + "/24")
+        sw.ip_routing = True
+    a.set_ip("192.168.50.1", "255.255.255.0")
+    b.set_ip("192.168.50.2", "255.255.255.0")
+    panel = win.show_vxlan()
+    panel.sw.setCurrentText(sw1.name)
+    panel.src.setText("10.0.0.1")
+    panel._set_src()
+    panel.vni.setValue(5000)
+    panel.vlan.setValue(10)
+    panel.peers.setText("10.0.0.2")
+    panel._add()
+    panel.sw.setCurrentText(sw2.name)
+    panel.src.setText("10.0.0.2")
+    panel._set_src()
+    panel.peers.setText("10.0.0.1")
+    panel._add()
+    win.topology.engine.run(max_time=31_000)
+    assert _ping(None, a, "192.168.50.2").received == 4
+    panel.sw.setCurrentText(sw1.name)
+    panel._fill_table()
+    assert panel.table.rowCount() == 1

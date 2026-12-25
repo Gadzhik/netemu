@@ -868,4 +868,16 @@ EN: dict[str, str] = {
     "Порты": "Ports",
     "коммутатор (snooping)": "switch (snooping)",
     "маршрутизатор (PIM)": "router (PIM)",
+    # -- vxlan panel -------------------------------------------------------------------------
+    "VXLAN (оверлей L2 поверх L3)": "VXLAN (L2 overlay over L3)",
+    "Коммутатор (VTEP):": "Switch (VTEP):",
+    "Источник VTEP (IP):": "VTEP source (IP):",
+    "Задать": "Set",
+    "Добавить отображение VNI": "Add a VNI mapping",
+    "Пиры (IP через запятую):": "Peers (comma-separated IPs):",
+    "Пиры": "Peers",
+    "Отображения VNI на этом VTEP:": "VNI mappings on this VTEP:",
+    "Выученные удалённые MAC (flood-and-learn):": "Learned remote MACs (flood-and-learn):",
+    "Удалённый VTEP": "Remote VTEP",
+    "Неверный IP-адрес.": "Invalid IP address.",
 }

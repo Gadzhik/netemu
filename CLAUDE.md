@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.9.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.10.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -50,7 +50,7 @@ python -m venv .venv
 ## Everyday commands (all must stay green before finishing a task)
 ```bash
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
-.venv/Scripts/python -m pytest -q tests                # ~491 tests, ~10-20 s, GUI tests off screen
+.venv/Scripts/python -m pytest -q tests                # ~496 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
 .venv/Scripts/python tools/make_labs.py                # rebuild + verify the 38 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
@@ -274,8 +274,20 @@ python -m venv .venv
     `gui/multicast_panel.py` (Tools -> Multicast, Ctrl+Shift+U; join/leave, stream, routing toggle, snoop+mroute
     tables). Docs `docs/*/multicast.md` (help topic "multicast"); labs 36-38 unchanged (no new lab — would need
     a new check type). The distribution tree is computed from IGMP membership (like STP is computed centrally);
-    PIM join/prune, RP/SPT and IGMP queriers are not sent as packets. **Still TODO for "widen the networks":
-    VXLAN/EVPN (overlay L2-over-L3).**
+    PIM join/prune, RP/SPT and IGMP queriers are not sent as packets.
+14. **0.10.0, VXLAN (widen the networks, part 2)**: L2-over-L3 overlay. `packets.VxlanPacket` (vni + inner
+    EthernetFrame), `VXLAN_PORT=4789`. VTEP lives on the Switch: `vxlan` (vni -> {"vlan", "peers":[ip]}),
+    `vtep_src` (local underlay IP), `vxlan_remote` ((vni,inner MAC)->peer IP, flood-and-learn). `__init__`
+    binds UDP 4789 to `_vxlan_receive` (decap + inject via `_flood_local`, which forwards to local members
+    only so there is no re-encap loop + learns the remote MAC). `_vxlan_egress` runs at the END of the switch
+    receive loop: a bridged frame in a VNI-mapped VLAN is encapsulated (inner frame untagged, in UDP in IP
+    from vtep_src) to the learned peer for a known unicast, else to every peer (ingress replication). Config
+    round-trips (`vxlan`/`vtep_src` in the switch dict). GUI `gui/vxlan_panel.py` (Tools -> VXLAN,
+    Ctrl+Shift+X; set source, add VNI->VLAN mappings + peers, watch learned remote MACs) is the config surface
+    (vendor neutral, like MikroTik's panel config). Docs `docs/*/vxlan.md` (help topic "vxlan"). Tests
+    `tests/test_vxlan.py`. **Simplified**: static flood-and-learn only — no EVPN BGP control plane (MAC/IP
+    advertisement, ARP suppression, distributed gateway), no inter-VNI L3 gateway, and no NX-OS `interface
+    nve` CLI yet (panel only). These are the obvious next steps if "widen the networks" is revisited.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.
