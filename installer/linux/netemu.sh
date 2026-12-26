@@ -62,7 +62,7 @@ install_cmd() {
         apt-get) echo "apt-get install -y $2" ;;
         dnf)     echo "dnf install -y $2" ;;
         zypper)  echo "zypper --non-interactive install $2" ;;
-        pacman)  echo "pacman -S --needed --noconfirm $2" ;;
+        pacman)  echo "pacman -Sy --needed --noconfirm $2" ;;
     esac
 }
 

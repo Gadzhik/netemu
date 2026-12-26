@@ -269,7 +269,7 @@ DHCP/DNS/HTTP, Syslog/SNMP/NTP, VoIP, IPv6, сохранение), CLI всех 
 | Linux | `NetEmu-<версия>-linux-x86_64.tar.gz` |
 | macOS | `NetEmu-<версия>-macos.zip` с `NetEmu.app` |
 
-Собирать нужно на целевой ОС. GitHub Actions (`.github/workflows/build.yml`) на каждый push и pull request прогоняет все тесты на Windows, Ubuntu и macOS (Python 3.11 и 3.13), а по тегу `v*` или ручному запуску workflow **build** собирает архивы для трёх систем и установщик. Только программа без упаковки: `pyinstaller --noconfirm netemu.spec` → `dist\NetEmu\NetEmu.exe`.
+Собирать нужно на целевой ОС. GitHub Actions (`.github/workflows/build.yml`) на каждый push и pull request прогоняет все тесты на Windows и Ubuntu (Python 3.11–3.15), а по тегу `v*` или ручному запуску workflow **build** собирает архивы для Windows и Linux и установщик и публикует релиз. Linux-тарбол дистро-нейтральный (Debian/Ubuntu, Fedora, Arch/Omarchy, …). macOS собирается тем же `netemu.spec`/`build.py`, но вручную (не в CI). Только программа без упаковки: `pyinstaller --noconfirm netemu.spec` → `dist\NetEmu\NetEmu.exe`.
 
 ## Устройство кода
 
@@ -327,7 +327,7 @@ DDoS-атака моделируется агрегированным поток
 Автоматизация — учебная модель: задания раскатывают настоящие CLI-команды, но нет языка плейбуков и инвентаря;
 нативные команды сравнения/отката есть у Cisco, Juniper и Huawei (Extreme и MikroTik — через панель); модель
 данных — вендоро-нейтральный словарь NetEmu, а не настоящий YANG.
-Linux- и macOS-сборки проверяются в CI (GitHub Actions), на этих системах вручную приложение не тестировалось.
+Linux-сборки проверяются в CI (GitHub Actions); macOS собирается вручную (не в CI). На этих системах вручную приложение не тестировалось.
 На каждом интерфейсе один IPv4-адрес. STP считается централизованно по домену коммутаторов (результат
 тот же, что у настоящего протокола, но без таймеров max-age); edge-портами автоматически считаются
 порты к ПК и маршрутизаторам. Junos в эмуляторе не рассылает RA, поэтому ПК за SRX настраиваются статически.

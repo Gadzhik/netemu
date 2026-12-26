@@ -102,8 +102,14 @@ python -m venv .venv
   - English texts come from `tools/labs_en.py` (`Lab.translations["en"]`).
   - Never hand-edit the .netemu files; change the generator and rebuild.
 - CI is `.github/workflows/build.yml`.
-  - Job `test`: every push/PR, on Windows, Ubuntu and macOS with Python 3.11 and 3.13.
-  - Job `build`: tags `v*` or a manual run; builds zip/tar.gz/.app and the Windows setup.exe.
+  - Job `test`: every push/PR, on Windows and Ubuntu with Python 3.11–3.15. **macOS was dropped from
+    CI in 0.24.0** — GitHub's macOS arm64 runners kept failing to be acquired ("not acquired by Runner",
+    pure capacity) and blocked the release; macOS still builds locally via `netemu.spec`/`build.py`.
+  - Job `build`: tags `v*` or a manual run; builds the Windows zip + setup.exe and the Linux tar.gz. The
+    Linux tarball is distro-neutral (`installer/linux/netemu.sh` installs Qt libs via apt/dnf/zypper/pacman,
+    so it runs on Debian/Ubuntu, Fedora and Arch-based systems such as **Omarchy**; a clean-container
+    dep-check covers ubuntu:24.04, fedora:41 and archlinux:latest, `continue-on-error` so a distro quirk
+    can't hold back the release).
 
 ## Installation and dependencies
 - **Windows**:

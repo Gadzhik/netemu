@@ -7,7 +7,7 @@ are configured through their own CLI: Cisco IOS, MikroTik RouterOS, Juniper Juno
 Extreme EXOS, plus Windows and Linux command lines on the end hosts.
 
 Written in Python with PySide6 (Qt). The simulation core has no Qt dependency. Builds for Windows,
-Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all three).
+Linux and macOS come from the same `netemu.spec` (GitHub Actions builds Windows and Linux; macOS is built locally).
 
 ![Multi-vendor network](docs/images/main.png)
 
@@ -310,9 +310,10 @@ packs it into `release/`:
 | Linux | `NetEmu-<version>-linux-x86_64.tar.gz` |
 | macOS | `NetEmu-<version>-macos.zip` with `NetEmu.app` |
 
-GitHub Actions (`.github/workflows/build.yml`) runs the whole test suite on Windows, Ubuntu and
-macOS for every push and pull request. Tags `v*` and manual runs of the workflow build all three
-packages.
+GitHub Actions (`.github/workflows/build.yml`) runs the whole test suite on Windows and Ubuntu for
+every push and pull request. Tags `v*` and manual runs of the workflow build the Windows and Linux
+packages and publish a release; the Linux tarball is distribution-neutral (Debian/Ubuntu, Fedora,
+Arch/Omarchy, …). macOS uses the same `netemu.spec`/`build.py` but is built locally (not in CI).
 
 ## Code layout
 
@@ -363,4 +364,4 @@ of the License, or (at your option) any later version. It is distributed WITHOUT
 - Automation is a training model: jobs push real CLI commands but there is no playbook language or inventory;
   native compare/rollback commands exist for Cisco, Juniper and Huawei (Extreme and MikroTik use the panel);
   the data model is NetEmu's vendor-neutral dict, not real YANG.
-- Linux and macOS builds are verified by CI only.
+- Linux builds are verified by CI; macOS is built locally (not in CI).
