@@ -1,4 +1,4 @@
-"""Drive the real MainWindow through the 0.11-0.17 features and save screenshots.
+"""Drive the real MainWindow through the 0.11-0.18 features and save screenshots.
 
     python tools/verify_gui.py <out_dir>
 
@@ -143,10 +143,30 @@ def main() -> int:
     sp.locator.setText("2001:db8:a::/48"); sp._set_locator()
     sp.s6_name.setText("TO_DC"); sp.s6_dst.setText("2001:db8:dead::/64")
     sp.s6_sids.setText("2001:db8:a::2, 2001:db8:a::3"); sp._add_srv6()
-    check("SD-WAN/SRv6 panel adds a policy, a path and an SRv6 SID list",
+    sp._toggle_bfd(rr, "203.0.113.2", True)
+    check("SD-WAN/SRv6 panel adds a policy, a path, an SRv6 SID list and a BFD session",
           len(rr.sdwan) == 1 and rr.sdwan[0]["paths"] and "TO_DC" in rr.srv6_policies
-          and sp.sdwan_table.rowCount() == 1 and sp.srv6_table.rowCount() == 1)
+          and sp.sdwan_table.rowCount() == 1 and sp.srv6_table.rowCount() == 1
+          and "203.0.113.2" in rr.bfd)
     w.grab().save(str(OUT / "sdwan.png"))
+
+    # -- SD-WAN / SRv6 / BFD native Cisco CLI (new in 0.18) ---------------------------------
+    rc = w.view.add_device("cisco-2911", QPointF(220, 0))
+    cs = rc.create_cli()
+    for line in ("enable\nconfigure terminal\n"
+                 "segment-routing srv6 locator 2001:db8:aaaa::1/128\n"
+                 "segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64\n"
+                 "segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3\n"
+                 "sdwan policy DC match 10.9.9.0/24\n"
+                 "sdwan policy DC path 10.0.12.2 transport MPLS\n"
+                 "sdwan policy DC path 10.0.12.2 sla loss 2 latency 150\n"
+                 "bfd neighbor 10.0.12.2\nend").splitlines():
+        cs.execute(line, lambda _x: None)
+    show = []
+    cs.execute("show segment-routing srv6", show.append)
+    check("Cisco CLI configures SRv6, SD-WAN and BFD",
+          "TO_DC" in rc.srv6_policies and any(p["name"] == "DC" for p in rc.sdwan)
+          and "10.0.12.2" in rc.bfd and "TO_DC" in "".join(show))
 
     w.shutdown()
     print(f"\nScreenshots in {OUT}")

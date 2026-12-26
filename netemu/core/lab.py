@@ -34,11 +34,11 @@ from ipaddress import ip_address, ip_network
 
 CHECK_TYPES = ("ping", "noping", "route", "ospf", "hostname", "vlan", "ip", "dhcp", "nat", "ssh", "stproot", "fhrp",
                "wifi", "access", "bgp", "channel", "psec", "phone", "ospf6", "http", "available", "ddos",
-               "clean", "immune", "outbreak", "c2blocked", "mitm", "stproot", "mcast")
+               "clean", "immune", "outbreak", "c2blocked", "mitm", "stproot", "mcast", "srv6", "sdwan")
 NEED = {"ping": 2, "noping": 2, "route": 2, "ospf": 2, "hostname": 2, "vlan": 2, "ip": 2, "dhcp": 1, "nat": 1,
         "ssh": 1, "stproot": 1, "fhrp": 2, "wifi": 1, "access": 3, "bgp": 2, "channel": 2, "psec": 2, "phone": 1,
         "ospf6": 2, "http": 2, "available": 2, "ddos": 2, "clean": 1, "immune": 2, "outbreak": 3, "c2blocked": 1,
-        "mitm": 1, "mcast": 3}
+        "mitm": 1, "mcast": 3, "srv6": 2, "sdwan": 3}
 
 
 # ------------------------------------------------------------------------------------ crypto
@@ -347,6 +347,10 @@ def run_check(topology, c: Check) -> tuple[bool, str]:
             if member is None:
                 return False, f"no device named {a[2]}"
             return _mcast(topology, dev, a[1], member)
+        if k == "srv6":
+            return _srv6(topology, dev, a[1])
+        if k == "sdwan":
+            return _sdwan(topology, dev, a[1], a[2])
         if k == "ddos":
             from .security.ddos import human_bps, monitor
             m = monitor(topology)
@@ -413,6 +417,55 @@ def _mcast(topology, src, group, member) -> tuple[bool, str]:
         topology.engine.run(max_time=4000)
         rx = member.mcast_rx.get(group, 0)
     return rx > 0, f"{member.name} received {rx}/3 datagram(s) for {group}"
+
+
+def _srv6(topology, ingress, dst) -> tuple[bool, str]:
+    """*dst* (an IPv6 address) is reachable from *ingress* AND the ingress actually
+    steered the traffic through its SRv6 segment list (rather than routing natively)."""
+    if not getattr(ingress, "srv6_policies", None):
+        return False, f"{ingress.name} has no SRv6 policy"
+    if hasattr(ingress, "srv6_stats"):
+        ingress.srv6_stats.clear()
+    ok, detail = _ping(topology, ingress, dst)
+    if not ok:
+        return False, f"{dst} unreachable ({detail})"
+    steered = getattr(ingress, "srv6_stats", {}).get("steered", 0)
+    return steered > 0, (f"reached {dst} via SRv6 ({steered} packet(s) steered)" if steered
+                         else f"reached {dst}, but no policy steered it (routed natively)")
+
+
+def _sdwan(topology, dev, dst, primary) -> tuple[bool, str]:
+    """The SD-WAN policy for *dst* prefers next hop *primary* when healthy and fails
+    over to another path when the primary breaches its SLA (tested non-destructively)."""
+    from ipaddress import IPv4Address
+    try:
+        d, want = IPv4Address(str(dst)), IPv4Address(str(primary))
+    except ValueError:
+        return False, "bad address"
+    if not getattr(dev, "sdwan", None):
+        return False, f"{dev.name} has no SD-WAN policy"
+    res = dev.route_lookup(d)
+    if res is None:
+        return False, f"no path to {dst}"
+    if res[1] != want:
+        return False, f"primary path is {res[1]}, expected {want}"
+    target = next(((pol, p) for pol in dev.sdwan for p in pol.get("paths", [])
+                   if p.get("nexthop") == str(want)), None)
+    if target is None:
+        return False, f"{want} is not in any SD-WAN policy"
+    pol, path = target
+    if len(pol.get("paths", [])) < 2:
+        return False, "policy has no backup path to fail over to"
+    saved = path.get("loss", 0.0)
+    try:
+        path["loss"] = float(path.get("sla_loss", 100.0)) + 100.0     # breach the SLA
+        res2 = dev.route_lookup(d)
+    finally:
+        path["loss"] = saved
+        dev.route_lookup(d)                                           # restore the active-path marker
+    backup = res2[1] if res2 else None
+    ok = backup is not None and backup != want
+    return ok, (f"prefers {want}, fails over to {backup}" if ok else f"no failover (still {backup})")
 
 
 def _available(topology, dev, url, percent) -> tuple[bool, str]:

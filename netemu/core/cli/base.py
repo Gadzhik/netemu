@@ -309,6 +309,8 @@ def fhrp_set(device, port, proto, num, attr, value, negate=False):
         g.priority = 100 if negate else int(value)
     elif attr == "preempt":
         g.preempt = None if negate else bool(value)
+    elif attr == "track":
+        g.track = None if negate else (str(value[0]), int(value[1]))
     f.changed(g)
     return None
 
@@ -586,3 +588,161 @@ def isis_database_lines(device, star_own=True):
         for pfx, m in e["prefixes"]:
             out.append(f"  Metric: {m:<10} IP {pfx}")
     return out
+
+
+# -- SRv6 / SD-WAN / BFD shared state ------------------------------------------------------
+# The config lives on the device in a vendor-neutral form (``srv6_locator``,
+# ``srv6_policies``, ``sdwan``, ``bfd``); every dialect wraps these helpers so the
+# behaviour and persistence stay identical whatever CLI the student typed.  Each returns
+# None on success or a short lowercase error string the dialect wraps in its own style.
+def srv6_locator_set(device, prefix, negate=False):
+    from ipaddress import IPv6Network
+    if negate:
+        device.srv6_locator = None
+        return None
+    try:
+        device.srv6_locator = IPv6Network(str(prefix), strict=False)
+    except ValueError:
+        return "invalid IPv6 prefix"
+    return None
+
+
+def srv6_pol(device, name, create=False):
+    from ..routing.srv6 import Srv6Policy
+    from ipaddress import IPv6Network
+    pol = device.srv6_policies.get(name)
+    if pol is None and create:
+        pol = Srv6Policy(name, IPv6Network("::/0"), [])
+        device.srv6_policies[name] = pol
+    return pol
+
+
+def srv6_policy_dest_set(device, name, prefix, negate=False):
+    from ipaddress import IPv6Network
+    if negate:
+        device.srv6_policies.pop(name, None)
+        return None
+    try:
+        net = IPv6Network(str(prefix), strict=False)
+    except ValueError:
+        return "invalid IPv6 prefix"
+    srv6_pol(device, name, create=True).dst = net
+    return None
+
+
+def srv6_policy_seglist_set(device, name, sids_line, negate=False):
+    from ipaddress import IPv6Address
+    pol = srv6_pol(device, name, create=not negate)
+    if pol is None:
+        return None
+    if negate:
+        pol.sids = []
+        return None
+    sids = []
+    for tok in str(sids_line).split():
+        try:
+            sids.append(IPv6Address(tok))
+        except ValueError:
+            return f"invalid SID '{tok}'"
+    pol.sids = sids
+    return None
+
+
+def srv6_policy_del(device, name):
+    device.srv6_policies.pop(name, None)
+    return None
+
+
+def bfd_neighbor_set(device, ip, tx=None, rx=None, mult=None, negate=False):
+    from ..addresses import IPv4Address
+    try:
+        a = IPv4Address(str(ip))
+    except ValueError:
+        return "invalid address"
+    if negate:
+        device.bfd.pop(str(a), None)
+        return None
+    device.bfd[str(a)] = {"min_tx": int(tx) if tx else 300,
+                          "min_rx": int(rx) if rx else 300,
+                          "multiplier": int(mult) if mult else 3}
+    return None
+
+
+def sdwan_pol(device, name, create=False):
+    for pol in device.sdwan:
+        if pol.get("name") == name:
+            return pol
+    if create:
+        pol = {"name": name, "match": "0.0.0.0/0", "paths": []}
+        device.sdwan.append(pol)
+        return pol
+    return None
+
+
+def sdwan_policy_del(device, name):
+    device.sdwan[:] = [p for p in device.sdwan if p.get("name") != name]
+    return None
+
+
+def sdwan_match_set(device, name, prefix, negate=False):
+    if negate:
+        sdwan_policy_del(device, name)
+        return None
+    sdwan_pol(device, name, create=True)["match"] = str(prefix)
+    return None
+
+
+def sdwan_path_set(device, name, nexthop, label=None, loss=None, latency=None,
+                   sla_loss=None, sla_latency=None, negate=False):
+    nh = str(nexthop)
+    if negate:
+        pol = sdwan_pol(device, name)
+        if pol is not None:
+            pol["paths"] = [p for p in pol["paths"] if p.get("nexthop") != nh]
+        return None
+    pol = sdwan_pol(device, name, create=True)
+    path = next((p for p in pol["paths"] if p.get("nexthop") == nh), None)
+    if path is None:
+        path = {"nexthop": nh, "label": "", "loss": 0.0, "latency": 0.0,
+                "sla_loss": 100.0, "sla_latency": 1e9}
+        pol["paths"].append(path)
+    if label is not None:
+        path["label"] = str(label)
+    if loss is not None:
+        path["loss"] = float(loss)
+    if latency is not None:
+        path["latency"] = float(latency)
+    if sla_loss is not None:
+        path["sla_loss"] = float(sla_loss)
+    if sla_latency is not None:
+        path["sla_latency"] = float(sla_latency)
+    return None
+
+
+def srv6_show_lines(device):
+    """Vendor-neutral SRv6 state as display lines (locator, policies, counters)."""
+    dev = device
+    out = [f"Locator: {dev.srv6_locator if dev.srv6_locator is not None else '(not set)'}"]
+    if not dev.srv6_policies:
+        out.append("Policies: (none)")
+    for pol in dev.srv6_policies.values():
+        segs = " -> ".join(str(s) for s in pol.sids) or "(empty)"
+        out.append(f"Policy {pol.name}: {pol.dst} via {segs}")
+    st = dev.srv6_stats
+    out.append(f"Counters: steered {st.get('steered', 0)}, endpoint {st.get('endpoint', 0)}, "
+               f"decapsulated {st.get('decap', 0)}")
+    return out
+
+
+def sdwan_show_rows(device):
+    """[(name, match, [(active, nexthop, label, loss, sla_loss, latency, sla_latency)])]."""
+    rows = []
+    for pol in device.sdwan:
+        active = device._sdwan_active.get(pol["name"])
+        paths = []
+        for i, p in enumerate(pol.get("paths", [])):
+            paths.append((i == active, p.get("nexthop"), p.get("label", ""),
+                          float(p.get("loss", 0)), float(p.get("sla_loss", 100.0)),
+                          float(p.get("latency", 0)), float(p.get("sla_latency", 1e9))))
+        rows.append((pol["name"], pol.get("match", "0.0.0.0/0"), paths))
+    return rows

@@ -12,6 +12,7 @@ from typing import Callable
 from ..addresses import IPv4Address, IPv4Interface, IPv4Network, is_valid_ip
 from ..stack.icmp import PingListener, TraceListener
 from .parser import is_ipv6 as P_is_ipv6
+from . import base as _base
 from .base import CliSession, make_ping, overlapping_port, v6_route_cmd, make_trace
 from .render import sim_clock, table, uptime_text
 
@@ -170,7 +171,22 @@ class MikrotikSession(CliSession):
                                    "remove": ("Remove item", self.gre_remove)}
         m[("interface", "vrrp")] = {"print": ("Print values of item properties", lambda a: self.vrrp_print()),
                                     "add": ("Create a new item", self.vrrp_add),
+                                    "set": ("Change item properties", self.vrrp_set),
                                     "remove": ("Remove item", self.vrrp_remove)}
+        m[("routing", "srv6")] = {"print": ("Print values of item properties", lambda a: self.srv6_print()),
+                                  "set": ("Set the local SRv6 locator", self.srv6_set)}
+        m[("routing", "srv6", "policy")] = {"print": ("Print values of item properties", lambda a: self.srv6_pol_print()),
+                                            "add": ("Create a new item", self.srv6_pol_add),
+                                            "remove": ("Remove item", self.srv6_pol_remove)}
+        m[("routing", "sdwan", "policy")] = {"print": ("Print values of item properties", lambda a: self.sdwan_print()),
+                                             "add": ("Create a new item", self.sdwan_pol_add),
+                                             "remove": ("Remove item", self.sdwan_pol_remove)}
+        m[("routing", "sdwan", "path")] = {"print": ("Print values of item properties", lambda a: self.sdwan_path_print()),
+                                           "add": ("Create a new item", self.sdwan_path_add),
+                                           "remove": ("Remove item", self.sdwan_path_remove)}
+        m[("routing", "bfd", "session")] = {"print": ("Print values of item properties", lambda a: self.bfd_print()),
+                                            "add": ("Create a new item", self.bfd_add),
+                                            "remove": ("Remove item", self.bfd_remove)}
         m[("user",)] = {"print": ("Print values of item properties", lambda a: self.user_print()),
                         "add": ("Create a new item", self.user_add),
                         "set": ("Change item properties", self.user_set),
@@ -1134,6 +1150,157 @@ class MikrotikSession(CliSession):
 
     def _vrrp_named(self, name):
         return next((v for v in self._vrrps() if v["name"] == name), None)
+
+    def vrrp_set(self, args):
+        name, rest = self._target(args)
+        lst = self._vrrps()
+        v = (lst[int(name)] if name is not None and name.isdigit() and int(name) < len(lst)
+             else self._vrrp_named(name)) if name is not None else None
+        if v is None:
+            raise _MtError("no such item")
+        kv, _ = self._kv(rest, {"priority", "preemption-mode", "track-bfd", "track-cost", "comment"})
+        from .base import fhrp_set
+        p = self.device.ports[v["interface"]]
+        if "priority" in kv:
+            fhrp_set(self.device, p, "vrrp", v["vrid"], "priority", int(kv["priority"]))
+        if kv.get("preemption-mode") in ("no", "yes"):
+            fhrp_set(self.device, p, "vrrp", v["vrid"], "preempt", kv["preemption-mode"] == "yes")
+        if "track-bfd" in kv:
+            if not is_valid_ip(kv["track-bfd"]):
+                raise _MtError("invalid value for argument track-bfd")
+            fhrp_set(self.device, p, "vrrp", v["vrid"], "track",
+                     (kv["track-bfd"], int(kv.get("track-cost", 10))))
+        return None
+
+    # -- /routing srv6 ------------------------------------------------------------------------
+    def _mt_err(self, err):
+        if err:
+            raise _MtError(err)
+        return None
+
+    def srv6_set(self, args):
+        kv, _ = self._kv(args, {"locator"})
+        if "locator" not in kv:
+            raise _MtError("failure: locator must be specified")
+        return self._mt_err(_base.srv6_locator_set(self.device, kv["locator"]))
+
+    def srv6_print(self):
+        loc = self.device.srv6_locator
+        return f"locator: {loc if loc is not None else '(not set)'}"
+
+    def srv6_pol_add(self, args):
+        kv, _ = self._kv(args, {"name", "dst", "sids", "comment"})
+        if "name" not in kv or "dst" not in kv:
+            raise _MtError("failure: name and dst must be specified")
+        self._mt_err(_base.srv6_policy_dest_set(self.device, kv["name"], kv["dst"]))
+        if kv.get("sids"):
+            self._mt_err(_base.srv6_policy_seglist_set(self.device, kv["name"], kv["sids"].replace(",", " ")))
+        return None
+
+    def srv6_pol_remove(self, args):
+        names = list(self.device.srv6_policies)
+        for tok, _ in args:
+            for x in tok.split(","):
+                nm = names[int(x)] if x.isdigit() and int(x) < len(names) else x
+                if nm not in self.device.srv6_policies:
+                    raise _MtError("no such item")
+                _base.srv6_policy_del(self.device, nm)
+        return None
+
+    def srv6_pol_print(self):
+        rows = []
+        for i, pol in enumerate(self.device.srv6_policies.values()):
+            rows.append([str(i), pol.name, str(pol.dst), ",".join(str(s) for s in pol.sids)])
+        return ("Columns: NAME, DST, SIDS\n"
+                + table(["#", "NAME", "DST", "SIDS"], rows, gap=1))
+
+    # -- /routing sdwan -----------------------------------------------------------------------
+    def sdwan_pol_add(self, args):
+        kv, _ = self._kv(args, {"name", "match", "comment"})
+        if "name" not in kv:
+            raise _MtError("failure: name must be specified")
+        return self._mt_err(_base.sdwan_match_set(self.device, kv["name"], kv.get("match", "0.0.0.0/0")))
+
+    def sdwan_pol_remove(self, args):
+        names = [p["name"] for p in self.device.sdwan]
+        for tok, _ in args:
+            for x in tok.split(","):
+                nm = names[int(x)] if x.isdigit() and int(x) < len(names) else x
+                if _base.sdwan_pol(self.device, nm) is None:
+                    raise _MtError("no such item")
+                _base.sdwan_policy_del(self.device, nm)
+        return None
+
+    def sdwan_print(self):
+        rows = []
+        for i, pol in enumerate(self.device.sdwan):
+            active = self.device._sdwan_active.get(pol["name"])
+            rows.append([str(i), pol["name"], pol.get("match", "0.0.0.0/0"),
+                         str(len(pol.get("paths", []))),
+                         pol["paths"][active]["nexthop"] if active is not None and active < len(pol.get("paths", [])) else "-"])
+        return ("Columns: NAME, MATCH, PATHS, ACTIVE\n"
+                + table(["#", "NAME", "MATCH", "PATHS", "ACTIVE"], rows, gap=1))
+
+    def _sdwan_paths_flat(self):
+        return [(pol, p) for pol in self.device.sdwan for p in pol.get("paths", [])]
+
+    def sdwan_path_add(self, args):
+        kv, _ = self._kv(args, {"policy", "nexthop", "transport", "loss", "latency",
+                                "sla-loss", "sla-latency", "comment"})
+        if "policy" not in kv or "nexthop" not in kv:
+            raise _MtError("failure: policy and nexthop must be specified")
+        if _base.sdwan_pol(self.device, kv["policy"]) is None:
+            raise _MtError("no such policy")
+        return self._mt_err(_base.sdwan_path_set(
+            self.device, kv["policy"], kv["nexthop"], label=kv.get("transport"),
+            loss=kv.get("loss"), latency=kv.get("latency"),
+            sla_loss=kv.get("sla-loss"), sla_latency=kv.get("sla-latency")))
+
+    def sdwan_path_remove(self, args):
+        flat = self._sdwan_paths_flat()
+        for tok, _ in args:
+            for x in tok.split(","):
+                if not (x.isdigit() and int(x) < len(flat)):
+                    raise _MtError("no such item")
+                pol, p = flat[int(x)]
+                _base.sdwan_path_set(self.device, pol["name"], p["nexthop"], negate=True)
+        return None
+
+    def sdwan_path_print(self):
+        rows = []
+        for i, (pol, p) in enumerate(self._sdwan_paths_flat()):
+            rows.append([str(i), pol["name"], p["nexthop"], p.get("label", "") or "-",
+                         f"{float(p.get('loss', 0)):g}", f"{float(p.get('latency', 0)):g}"])
+        return ("Columns: POLICY, NEXTHOP, TRANSPORT, LOSS, LATENCY\n"
+                + table(["#", "POLICY", "NEXTHOP", "TRANSPORT", "LOSS", "LATENCY"], rows, gap=1))
+
+    # -- /routing bfd -------------------------------------------------------------------------
+    def bfd_add(self, args):
+        kv, _ = self._kv(args, {"peer-address", "min-tx-interval", "min-rx-interval",
+                                "multiplier", "comment"})
+        if "peer-address" not in kv:
+            raise _MtError("failure: peer-address must be specified")
+        return self._mt_err(_base.bfd_neighbor_set(
+            self.device, kv["peer-address"], kv.get("min-tx-interval"),
+            kv.get("min-rx-interval"), kv.get("multiplier")))
+
+    def bfd_remove(self, args):
+        keys = sorted(self.device.bfd)
+        for tok, _ in args:
+            for x in tok.split(","):
+                ip = keys[int(x)] if x.isdigit() and int(x) < len(keys) else x
+                if ip not in self.device.bfd:
+                    raise _MtError("no such item")
+                _base.bfd_neighbor_set(self.device, ip, negate=True)
+        return None
+
+    def bfd_print(self):
+        rows = []
+        for i, (ip, c) in enumerate(sorted(self.device.bfd.items())):
+            rows.append([str(i), "R" if self.device._bfd_up(ip) else " ", ip,
+                         f"{c['min_tx']}ms", f"{c['min_rx']}ms", str(c["multiplier"])])
+        return ("Flags: R - RUNNING (session up)\nColumns: PEER, MIN-TX, MIN-RX, MULTIPLIER\n"
+                + table(["#", " ", "PEER", "MIN-TX", "MIN-RX", "MULTIPLIER"], rows, gap=1))
 
     # -- /interface bonding -------------------------------------------------------------------
     def bond_print(self):
@@ -2354,8 +2521,48 @@ class MikrotikSession(CliSession):
                         if t.get("cost"):
                             parts.append(f"cost={t['cost']}")
                         lines.append(" ".join(parts))
+            self._export_overlay(lines)
         lines += ["/system identity", f"set name={d.hostname}"]
         return "\n".join(lines)
+
+    def _export_overlay(self, lines):
+        """SRv6 / SD-WAN / BFD export lines (RouterOS menu syntax)."""
+        d = self.device
+        if d.srv6_locator is not None:
+            lines += ["/routing srv6", f"set locator={d.srv6_locator}"]
+        if d.srv6_policies:
+            lines.append("/routing srv6 policy")
+            for pol in d.srv6_policies.values():
+                sids = f" sids={','.join(str(s) for s in pol.sids)}" if pol.sids else ""
+                lines.append(f"add name={pol.name} dst={pol.dst}{sids}")
+        if d.sdwan:
+            lines.append("/routing sdwan policy")
+            for pol in d.sdwan:
+                lines.append(f"add name={pol['name']} match={pol.get('match', '0.0.0.0/0')}")
+            paths = [(pol, p) for pol in d.sdwan for p in pol.get("paths", [])]
+            if paths:
+                lines.append("/routing sdwan path")
+                for pol, p in paths:
+                    parts = [f"add policy={pol['name']}", f"nexthop={p['nexthop']}"]
+                    if p.get("label"):
+                        parts.append(f"transport={p['label']}")
+                    sloss, slat = float(p.get("sla_loss", 100.0)), float(p.get("sla_latency", 1e9))
+                    if sloss < 100.0:
+                        parts.append(f"sla-loss={int(min(sloss, 100))}")
+                    if slat < 1e9:
+                        parts.append(f"sla-latency={int(min(slat, 100000))}")
+                    loss, lat = float(p.get("loss", 0)), float(p.get("latency", 0))
+                    if loss:
+                        parts.append(f"loss={int(min(loss, 100))}")
+                    if lat:
+                        parts.append(f"latency={int(min(lat, 100000))}")
+                    lines.append(" ".join(parts))
+        if d.bfd:
+            lines.append("/routing bfd session")
+            for ip, b in d.bfd.items():
+                lines.append(f"add peer-address={ip} min-tx-interval={int(b.get('min_tx', 300))} "
+                             f"min-rx-interval={int(b.get('min_rx', 300))} multiplier={int(b.get('multiplier', 3))}")
+        return lines
 
     # -- ping / traceroute -------------------------------------------------------------------------
     def ping(self, args):

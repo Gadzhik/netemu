@@ -100,7 +100,17 @@ def ipv6_bytes(pkt) -> bytes:
         body = _l4(type("X", (), {"payload": p, "protocol": nh})())[1]
     else:
         body = _text(p)
-    return struct.pack("!IHBB16s16s", 0x60000000, len(body), nh & 0xFF, max(0, min(255, pkt.hlim)),
+    first_nh = nh & 0xFF
+    srh = getattr(pkt, "srh", None)
+    if srh is not None:                                  # prepend a Segment Routing Header (RFC 8754, type 4)
+        full = list(srh.remaining) + [srh.final]
+        seglist = b"".join(a.packed for a in reversed(full))   # SL[0] is the last segment (final destination)
+        ext_len = (8 + len(seglist)) // 8 - 1
+        srh_bytes = struct.pack("!BBBBBBH", nh & 0xFF, ext_len & 0xFF, 4, srh.segments_left & 0xFF,
+                                (len(full) - 1) & 0xFF, 0, 0) + seglist
+        body = srh_bytes + body
+        first_nh = 43                                    # Routing extension header
+    return struct.pack("!IHBB16s16s", 0x60000000, len(body), first_nh, max(0, min(255, pkt.hlim)),
                        pkt.src.packed, pkt.dst.packed) + body
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from ..addresses import IPv4Address, IPv4Interface, IPv4Network, make_interface
 from ..stack.icmp import PingListener, TraceListener
+from . import base as _base
 from . import parser as P
 from .base import TreeSession, make_ping, overlapping_port, v6_addr_cmd, v6_route_cmd, make_trace
 from .render import uptime_text
@@ -269,6 +270,18 @@ class HuaweiSession(TreeSession):
                                                               negatable=True), negatable=True),
                              P.kw("preempt-mode", "Preemption", P.kw("disable", "Disable preemption",
                                                                      handler=lambda s, a, n: s.vrrp_cmd(a[0], "preempt", n, False))),
+                             P.kw("track", "Track a BFD session (lower priority if it fails)",
+                                  P.kw("bfd", "BFD session",
+                                       P.kw("peer-ip", "Peer IP of the BFD session",
+                                            P.arg(P.IpArg(), "Peer IP",
+                                                  P.kw("reduced", "Priority reduction",
+                                                       P.arg(P.NumArg(1, 254, "INTEGER<1-254>"), "Value",
+                                                             handler=lambda s, a, n: s.vrrp_cmd(a[0], "track", (a[1], a[2]), n),
+                                                             negatable=True)),
+                                                  handler=lambda s, a, n: s.vrrp_cmd(a[0], "track", (a[1], 10), n),
+                                                  negatable=True)),
+                                       negatable=True),
+                                  negatable=True),
                              handler=lambda s, a, n: s.vrrp_cmd(a[0], None, None, True) if n else s.err_incomplete(s.prompt, 0),
                              negatable=True),
                        negatable=True),
@@ -357,6 +370,84 @@ class HuaweiSession(TreeSession):
             next(x for x in t["user"] if x.word == "display").children.append(
                 P.kw("nat64", "NAT64", P.kw("session", "Sessions", P.kw("all", "All",
                      handler=lambda s, a, n: s.display_nat64()))))
+            t["system"] += [
+                P.kw("segment-routing", "Segment Routing",
+                     P.kw("ipv6", "Segment Routing over IPv6 (SRv6)",
+                          P.kw("locator", "SRv6 locator prefix (this node's SID block)",
+                               P.arg(P.Ipv6PrefixArg(), "X:X::X/len",
+                                     handler=lambda s, a, n: s.srv6_loc(a[0], n), negatable=True),
+                               handler=lambda s, a, n: s.srv6_loc(None, True) if n else s.err_incomplete(s.prompt, 0),
+                               negatable=True),
+                          P.kw("policy", "SRv6 steering policy",
+                               P.arg(P.WordArg("STRING"), "Policy name",
+                                     P.kw("destination", "Destination prefix this policy steers",
+                                          P.arg(P.Ipv6PrefixArg(), "X:X::X/len",
+                                                handler=lambda s, a, n: s.srv6_dest(a[0], a[1], n), negatable=True)),
+                                     P.kw("segment-list", "Ordered End SID list (waypoints)",
+                                          P.arg(P.LineArg(), "SID [SID ...]",
+                                                handler=lambda s, a, n: s.srv6_seglist(a[0], a[1], n))),
+                                     handler=lambda s, a, n: s.srv6_del(a[0]) if n else s.err_incomplete(s.prompt, 0),
+                                     negatable=True),
+                               negatable=True),
+                          negatable=True),
+                     negatable=True),
+                P.kw("sdwan", "SD-WAN policy-based path selection",
+                     P.kw("policy", "SD-WAN policy",
+                          P.arg(P.WordArg("STRING"), "Policy name",
+                                P.kw("match", "Destination prefix this policy applies to",
+                                     P.arg(P.PrefixArg(), "A.B.C.D/len",
+                                           handler=lambda s, a, n: s.sdwan_match(a[0], a[1], n), negatable=True)),
+                                P.kw("path", "WAN uplink next hop for this policy",
+                                     P.arg(P.IpArg(), "Next-hop IP",
+                                           P.kw("transport", "Transport / color label",
+                                                P.arg(P.WordArg("STRING"), "Label",
+                                                      handler=lambda s, a, n: s.sdwan_path(a[0], a[1], label=a[2], negate=n),
+                                                      negatable=True)),
+                                           P.kw("sla", "Service-level bound for this path",
+                                                P.kw("loss", "Max tolerated loss percent",
+                                                     P.arg(P.NumArg(0, 100, "INTEGER<0-100>"), "percent",
+                                                           P.kw("latency", "Max tolerated latency (ms)",
+                                                                P.arg(P.NumArg(0, 100000, "INTEGER<0-100000>"), "ms",
+                                                                      handler=lambda s, a, n: s.sdwan_path(a[0], a[1], sla_loss=a[2], sla_latency=a[3], negate=n),
+                                                                      negatable=True))))),
+                                           P.kw("loss", "Measured loss percent (live demo value)",
+                                                P.arg(P.NumArg(0, 100, "INTEGER<0-100>"), "percent",
+                                                      P.kw("latency", "Measured latency (ms)",
+                                                           P.arg(P.NumArg(0, 100000, "INTEGER<0-100000>"), "ms",
+                                                                 handler=lambda s, a, n: s.sdwan_path(a[0], a[1], loss=a[2], latency=a[3], negate=n),
+                                                                 negatable=True)))),
+                                           handler=lambda s, a, n: s.sdwan_path(a[0], a[1], negate=n),
+                                           negatable=True)),
+                                handler=lambda s, a, n: s.sdwan_del(a[0]) if n else s.err_incomplete(s.prompt, 0),
+                                negatable=True),
+                          negatable=True),
+                     negatable=True),
+                P.kw("bfd", "Bidirectional Forwarding Detection",
+                     P.kw("session", "Create a BFD session to a next hop",
+                          P.kw("peer-ip", "Peer IP of the session",
+                               P.arg(P.IpArg(), "Peer IP",
+                                     P.kw("min-tx-interval", "Desired min Tx interval (ms)",
+                                          P.arg(P.NumArg(50, 9999, "INTEGER<50-9999>"), "ms",
+                                                P.kw("min-rx-interval", "Required min Rx interval (ms)",
+                                                     P.arg(P.NumArg(50, 9999, "INTEGER<50-9999>"), "ms",
+                                                           P.kw("detect-multiplier", "Detect multiplier",
+                                                                P.arg(P.NumArg(3, 50, "INTEGER<3-50>"), "count",
+                                                                      handler=lambda s, a, n: s.bfd_nb(a[0], a[1], a[2], a[3], n),
+                                                                      negatable=True)))))),
+                                     handler=lambda s, a, n: s.bfd_nb(a[0], None, None, None, n),
+                                     negatable=True)),
+                          negatable=True),
+                     negatable=True)]
+            disp_r = next(x for x in t["user"] if x.word == "display")
+            disp_r.children += [
+                P.kw("segment-routing", "Segment Routing",
+                     P.kw("ipv6", "SRv6 locator, policies and counters",
+                          handler=lambda s, a, n: s.display_srv6())),
+                P.kw("sdwan", "SD-WAN", P.kw("policy", "Policies", handler=lambda s, a, n: s.display_sdwan()),
+                     handler=lambda s, a, n: s.display_sdwan()),
+                P.kw("bfd", "BFD", P.kw("session", "Sessions", P.kw("all", "All sessions",
+                     handler=lambda s, a, n: s.display_bfd()), handler=lambda s, a, n: s.display_bfd()),
+                     handler=lambda s, a, n: s.display_bfd())]
         if not self.is_router:
             from .base import set_voice_vlan
             t["interface"].append(P.kw("voice-vlan", "Voice VLAN", P.arg(P.NumArg(1, 4094, "INTEGER<1-4094>"), "VLAN ID",
@@ -1984,6 +2075,67 @@ class HuaweiSession(TreeSession):
                     "    TimerRun        : 1 s", f"    Virtual MAC     : 0000-5e00-01{g.group:02x}", ""]
         return "\n".join(out)
 
+    # -- SRv6 / SD-WAN / BFD -----------------------------------------------------------------
+    def _e(self, err):
+        return f"Error: {err}" if err else None
+
+    def srv6_loc(self, prefix, negate):
+        return self._e(_base.srv6_locator_set(self.device, prefix, negate=negate))
+
+    def srv6_dest(self, name, prefix, negate):
+        return self._e(_base.srv6_policy_dest_set(self.device, name, prefix, negate=negate))
+
+    def srv6_seglist(self, name, line, negate):
+        return self._e(_base.srv6_policy_seglist_set(self.device, name, line, negate=negate))
+
+    def srv6_del(self, name):
+        return _base.srv6_policy_del(self.device, name)
+
+    def sdwan_match(self, name, prefix, negate):
+        return self._e(_base.sdwan_match_set(self.device, name, prefix, negate=negate))
+
+    def sdwan_path(self, name, nexthop, label=None, loss=None, latency=None,
+                   sla_loss=None, sla_latency=None, negate=False):
+        return self._e(_base.sdwan_path_set(self.device, name, nexthop, label=label, loss=loss,
+                                            latency=latency, sla_loss=sla_loss, sla_latency=sla_latency,
+                                            negate=negate))
+
+    def sdwan_del(self, name):
+        return _base.sdwan_policy_del(self.device, name)
+
+    def bfd_nb(self, ip, tx, rx, mult, negate):
+        return self._e(_base.bfd_neighbor_set(self.device, ip, tx, rx, mult, negate=negate))
+
+    def display_srv6(self):
+        return "SRv6 Segment Routing\n  " + "\n  ".join(_base.srv6_show_lines(self.device))
+
+    def display_sdwan(self):
+        rows = _base.sdwan_show_rows(self.device)
+        if not rows:
+            return "Info: No SD-WAN policy is configured."
+        out = ["SD-WAN Policies"]
+        for name, match, paths in rows:
+            out.append(f"  Policy {name}  match {match}")
+            for active, nh, lab, loss, sloss, lat, slat in paths:
+                star = "*" if active else " "
+                labs = f" [{lab}]" if lab else ""
+                sloss_s = "-" if sloss >= 100.0 else f"{sloss:g}"
+                slat_s = "-" if slat >= 1e9 else f"{int(slat)}"
+                out.append(f"   {star} {nh}{labs}  loss {loss:g}%/{sloss_s}%  latency {lat:g}/{slat_s}ms")
+        return "\n".join(out)
+
+    def display_bfd(self):
+        dev = self.device
+        if not dev.bfd:
+            return "Info: No BFD session is configured."
+        out = ["Local Remote     PeerIpAddr        State    Type", "-" * 56]
+        for ip, c in sorted(dev.bfd.items()):
+            st = "Up" if dev._bfd_up(ip) else "Down"
+            out.append(f"{'1':<6}{'1':<11}{ip:<18}{st:<9}D_IP_IF")
+        out += ["-" * 56, f"Total UP/DOWN Session Number : {sum(1 for ip in dev.bfd if dev._bfd_up(ip))}/"
+                f"{sum(1 for ip in dev.bfd if not dev._bfd_up(ip))}"]
+        return "\n".join(out)
+
     # -- GRE tunnel --------------------------------------------------------------------------
     def enter_tun(self, num, negate):
         d = self.device
@@ -2944,6 +3096,9 @@ def render_current(device, cfg: dict) -> str:
                     lines.append(f" vrrp vrid {g['group']} priority {g['priority']}")
                 if g.get("preempt") is False:
                     lines.append(f" vrrp vrid {g['group']} preempt-mode disable")
+                if g.get("track"):
+                    lines.append(f" vrrp vrid {g['group']} track bfd peer-ip {g['track']['ip']} "
+                                 f"reduced {g['track']['decrement']}")
         l3 = router or ic.get("svi") or ic.get("loopback")
         if l3 and ic.get("ip"):
             i = IPv4Interface(ic["ip"])
@@ -3101,6 +3256,8 @@ def render_current(device, cfg: dict) -> str:
         lines.append("#")
     if cfg.get("static_routes"):
         lines.append("#")
+    for ln in _vrp_overlay_lines(cfg):
+        lines.append(ln)
     if acc:
         ui = ["user-interface vty 0 4", f" authentication-mode {acc.get('login', 'aaa')}"]
         if acc.get("vty_password"):
@@ -3110,6 +3267,54 @@ def render_current(device, cfg: dict) -> str:
         lines += ui + ["#"]
     lines += ["user-interface con 0", " authentication-mode password", "#", "return"]
     return "\n".join(lines)
+
+
+def _overlay_sdwan_lines(cfg, head):
+    """SD-WAN policy/path lines shared by the dialects; *head* formats the common prefix."""
+    out = []
+    for pol in cfg.get("sdwan", []):
+        nm = pol.get("name")
+        out.append(head(f"policy {nm} match {pol.get('match', '0.0.0.0/0')}"))
+        for p in pol.get("paths", []):
+            nh, base = p.get("nexthop"), f"policy {nm} path {p.get('nexthop')}"
+            wrote = False
+            if p.get("label"):
+                out.append(head(f"{base} transport {p['label']}"))
+                wrote = True
+            sloss, slat = float(p.get("sla_loss", 100.0)), float(p.get("sla_latency", 1e9))
+            if sloss < 100.0 or slat < 1e9:
+                out.append(head(f"{base} sla loss {int(min(sloss, 100))} latency {int(min(slat, 100000))}"))
+                wrote = True
+            loss, lat = float(p.get("loss", 0)), float(p.get("latency", 0))
+            if loss or lat:
+                out.append(head(f"{base} loss {int(min(loss, 100))} latency {int(min(lat, 100000))}"))
+                wrote = True
+            if not wrote:
+                out.append(head(base))
+            _ = nh
+    return out
+
+
+def _vrp_overlay_lines(cfg):
+    """SRv6 / SD-WAN / BFD lines for `display current-configuration` (VRP syntax)."""
+    out = []
+    s6 = cfg.get("srv6") or {}
+    if s6.get("locator"):
+        out += ["#", f"segment-routing ipv6 locator {s6['locator'].upper()}"]
+    for pol in s6.get("policies", []):
+        out.append(f"segment-routing ipv6 policy {pol['name']} destination {pol['dst'].upper()}")
+        if pol.get("sids"):
+            out.append(f"segment-routing ipv6 policy {pol['name']} segment-list "
+                       + " ".join(s.upper() for s in pol["sids"]))
+    if cfg.get("sdwan"):
+        out.append("#")
+        out += _overlay_sdwan_lines(cfg, lambda rest: f"sdwan {rest}")
+    if cfg.get("bfd"):
+        out.append("#")
+        for ip, b in cfg["bfd"].items():
+            out.append(f"bfd session peer-ip {ip} min-tx-interval {int(b.get('min_tx', 300))} "
+                       f"min-rx-interval {int(b.get('min_rx', 300))} detect-multiplier {int(b.get('multiplier', 3))}")
+    return out
 
 
 def _vrp_addr(words, i):

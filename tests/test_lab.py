@@ -85,3 +85,36 @@ def test_tour_steps_lists_every_objective_with_status():
     assert all(s["total"] == 2 for s in steps)
     assert steps[0]["ok"] is True and steps[1]["ok"] is False
     assert "WRONG" in steps[1]["text"] and steps[1]["hint"]        # failing step carries a diagnosis
+
+
+def test_sdwan_check_verifies_preference_and_failover():
+    from ipaddress import IPv4Address, IPv4Network
+
+    from netemu.core.addresses import IPv4Interface, prefix_to_mask
+    from netemu.core.devices.router import StaticRoute
+    from netemu.core.lab import run_check
+    t = Topology()
+    r1, r2, r3 = (t.add_device("cisco-2911", n) for n in ("R1", "R2", "R3"))
+    sw = t.add_device("cisco-2960", "SW")
+    h = t.add_device("pc", "H")
+    t.connect(r1.get_port("gi0/0"), r2.get_port("gi0/0"))
+    t.connect(r1.get_port("gi0/1"), r3.get_port("gi0/0"))
+    t.connect(r2.get_port("gi0/1"), sw.get_port("fa0/1"))
+    t.connect(r3.get_port("gi0/1"), sw.get_port("fa0/2"))
+    t.connect(h.nic, sw.get_port("fa0/3"))
+    for r, n, a in ((r1, "gi0/0", "10.0.12.1/24"), (r2, "gi0/0", "10.0.12.2/24"),
+                    (r1, "gi0/1", "10.0.13.1/24"), (r3, "gi0/0", "10.0.13.2/24"),
+                    (r2, "gi0/1", "10.9.9.2/24"), (r3, "gi0/1", "10.9.9.3/24")):
+        p = r.get_port(n); p.ip = IPv4Interface(a); p.set_admin(True)
+    h.set_ip("10.9.9.9", prefix_to_mask(24)); h.set_gateway("10.9.9.2")
+    r2.static_routes = [StaticRoute(IPv4Network("10.0.13.0/24"), IPv4Address("10.9.9.3"))]
+    r3.static_routes = [StaticRoute(IPv4Network("10.0.12.0/24"), IPv4Address("10.9.9.2"))]
+    t.engine.run(max_time=2000)
+    checks, _ = parse_checks("sdwan R1 10.9.9.9 10.0.12.2 | prefers MPLS, fails over")
+    assert run_check(t, checks[0])[0] is False                      # no policy yet
+    r1.sdwan = [{"name": "DC", "match": "10.9.9.0/24", "paths": [
+        {"nexthop": "10.0.12.2", "label": "MPLS", "loss": 0.0, "latency": 10.0, "sla_loss": 2.0, "sla_latency": 150.0},
+        {"nexthop": "10.0.13.2", "label": "Internet", "loss": 0.0, "latency": 10.0, "sla_loss": 2.0,
+         "sla_latency": 150.0}]}]
+    assert run_check(t, checks[0])[0] is True                       # primary preferred, backup present
+    assert r1.route_lookup(IPv4Address("10.9.9.9"))[1] == IPv4Address("10.0.12.2")   # check restored the state

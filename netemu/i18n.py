@@ -915,6 +915,10 @@ EN: dict[str, str] = {
     "Активен": "Active",
     "Увеличьте потери или задержку пути сверх SLA — трафик перейдёт на следующий путь.":
         "Raise a path's loss or latency past its SLA and traffic fails over to the next path.",
+    "BFD следит за соседом: если он недоступен, путь исключается, даже когда локальный порт поднят.":
+        "BFD watches the neighbour: an unreachable neighbour drops the path even while the local port stays up.",
+    "Сосед доступен": "Neighbour reachable",
+    "Сосед недоступен — путь исключён": "Neighbour unreachable — path withdrawn",
     "Неверный префикс.": "Invalid prefix.",
     "SRv6: сегментная маршрутизация по IPv6": "SRv6: segment routing over IPv6",
     "Локатор:": "Locator:",

@@ -1267,6 +1267,11 @@ def test_sdwan_panel_adds_policies_and_marks_active_path(win):
     panel._add_path()
     assert len(r.sdwan) == 1 and r.sdwan[0]["paths"][0]["nexthop"] == "203.0.113.2"
     assert panel.sdwan_table.rowCount() == 1
+    # BFD: toggling the path's BFD cell creates/removes a session on its next hop
+    panel._toggle_bfd(r, "203.0.113.2", True)
+    assert "203.0.113.2" in r.bfd
+    panel._toggle_bfd(r, "203.0.113.2", False)
+    assert "203.0.113.2" not in r.bfd
     # SRv6: set a locator and add a policy
     panel.locator.setText("2001:db8:a::/48")
     panel._set_locator()

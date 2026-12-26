@@ -29,6 +29,15 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.19** (SD-WAN / SRv6 / BFD CLI on every vendor): the SD-WAN, SRv6 and BFD configuration that was
+  Cisco-only now has a native dialect on **Huawei, Juniper, Extreme and MikroTik** too — the same features,
+  each in that vendor's own command style, with its own `display` / `show` / `print` / export. VRRP can track
+  a BFD session on every vendor.
+- **New in 0.18** (SD-WAN/SRv6 CLI, BFD and two new labs): SD-WAN and SRv6 now have a native **Cisco CLI**
+  (`sdwan policy …`, `segment-routing srv6 …`, with `show sdwan policy` / `show segment-routing srv6`)
+  alongside the panel. **BFD** detects a failed WAN neighbour even through an intermediate switch and
+  withdraws the path (or steps down an HSRP/VRRP group that tracks it); SRv6 captures now save a real
+  Segment Routing Header that Wireshark decodes. Ready-made labs **40 "SRv6"** and **41 "SD-WAN"** are added.
 - **New in 0.17** (SD-WAN, SRv6 and a guided lab tour): **Tools → SD-WAN and SRv6** (`Ctrl+Shift+G`) adds
   policy-based forwarding per router. **SD-WAN** steers a destination prefix across several WAN uplinks and
   fails over to the next path when a path's loss or latency breaks its SLA. **SRv6** sends IPv6 traffic
@@ -316,6 +325,9 @@ of the License, or (at your option) any later version. It is distributed WITHOUT
 
 - HSRP and CME are Cisco technologies and exist on Cisco only, as on real equipment; VRRP is available everywhere.
 - MPLS L3VPN and RSVP-TE are configured on Cisco; RSVP signalling is computed hop by hop, not sent as packets.
+- SD-WAN, SRv6 and BFD are configured from every vendor's native CLI or the **SD-WAN and SRv6** panel; SRv6
+  segments are computed rather than advertised by a routing protocol, SD-WAN is policy-based path selection,
+  and BFD liveness is computed from interface state rather than exchanged as control packets.
 - The packet analyzer serializes the simulated headers; payloads of application protocols are synthetic.
 - STP is computed per switch domain without max-age timers.
 - A DDoS attack is an aggregated flow (one probe packet per simulated second carries its rate); router

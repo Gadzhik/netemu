@@ -606,6 +606,7 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `show access-lists` | List access lists |
 | `show access-lists <1-2699>/WORD` | Access list number or name |
 | `show arp` | Arp table |
+| `show bfd neighbors` | BFD session state |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |
 | `show interfaces` | Interface status and configuration |
@@ -642,6 +643,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `show ipv6 interface brief` | Brief summary of IPv6 status and configuration |
 | `show ipv6 route` | Show IPv6 route table entries |
 | `show ipv6 neighbors` | Show IPv6 neighbor cache entries |
+| `show sdwan policy` | SD-WAN policies and the active path |
+| `show segment-routing srv6` | SRv6 locator, policies and counters |
 | `show version` | System hardware and software status |
 | `ssh -l WORD A.B.C.D` | IP address of a remote system |
 | `telnet A.B.C.D` | IP address of a remote system |
@@ -684,6 +687,7 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `show archive` | Configuration archive information |
 | `show archive config differences` | Differences from the last checkpoint |
 | `show arp` | Arp table |
+| `show bfd neighbors` | BFD session state |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |
 | `show interfaces` | Interface status and configuration |
@@ -746,6 +750,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `show ipv6 rip` | RIP routing protocol status |
 | `show ipv6 eigrp neighbors` | IPv6 EIGRP neighbors |
 | `show running-config` | Current operating configuration |
+| `show sdwan policy` | SD-WAN policies and the active path |
+| `show segment-routing srv6` | SRv6 locator, policies and counters |
 | `show startup-config` | Contents of startup configuration |
 | `show version` | System hardware and software status |
 | `show users` | Display information about terminal lines |
@@ -802,6 +808,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `[no] access-list <1-2699> permit LINE` | Source/protocol specification |
 | `[no] access-list <1-2699> deny LINE` | Source/protocol specification |
 | `[no] access-list <1-2699> remark LINE` | Comment up to 100 characters |
+| `[no] bfd neighbor A.B.C.D` | Neighbor IP address |
+| `[no] bfd neighbor A.B.C.D interval <50-9999> min_rx <50-9999> multiplier <3-50>` | count |
 | `[no] class-map match-any WORD` | class-map name |
 | `[no] class-map match-all WORD` | class-map name |
 | `[no] class-map WORD` | class-map name |
@@ -916,6 +924,16 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `[no] router isis WORD` | ISO routing area tag |
 | `[no] router eigrp <1-65535>` | Autonomous System |
 | `[no] router bgp <1-4294967295>` | Autonomous system number |
+| `[no] sdwan policy WORD` | Policy name |
+| `[no] sdwan policy WORD match A.B.C.D/LEN` | A.B.C.D/LEN |
+| `[no] sdwan policy WORD path A.B.C.D` | Next-hop IP address |
+| `[no] sdwan policy WORD path A.B.C.D transport WORD` | Label |
+| `[no] sdwan policy WORD path A.B.C.D sla loss <0-100> latency <0-100000>` | milliseconds |
+| `[no] sdwan policy WORD path A.B.C.D loss <0-100> latency <0-100000>` | milliseconds |
+| `[no] segment-routing srv6 locator X:X:X:X::X/<0-128>` | IPv6 prefix X:X::X/len |
+| `[no] segment-routing srv6 policy WORD` | Policy name |
+| `[no] segment-routing srv6 policy WORD destination X:X:X:X::X/<0-128>` | IPv6 prefix |
+| `[no] segment-routing srv6 policy WORD segment-list LINE` | SID [SID ...] |
 | `[no] snmp-server community WORD` | SNMP community string |
 | `[no] snmp-server community WORD RO` | Read-only access with this community string |
 | `[no] snmp-server community WORD RW` | Read-write access with this community string |
@@ -1027,6 +1045,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `[no] standby <0-255> ip A.B.C.D` | Virtual IP address |
 | `[no] standby <0-255> priority <0-255>` | Priority value |
 | `[no] standby <0-255> preempt` | Overthrow lower priority Active routers |
+| `[no] standby <0-255> track bfd A.B.C.D` | Neighbor IP address to track |
+| `[no] standby <0-255> track bfd A.B.C.D decrement <1-255>` | Decrement value |
 | `[no] tunnel source A.B.C.D` | ip address |
 | `[no] tunnel source IFACE` | interface |
 | `[no] tunnel destination A.B.C.D` | ip address |
@@ -1046,6 +1066,8 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `[no] vrrp <1-255> ip A.B.C.D` | Virtual IP address |
 | `[no] vrrp <1-255> priority <0-255>` | Priority value |
 | `[no] vrrp <1-255> preempt` | Overthrow lower priority Active routers |
+| `[no] vrrp <1-255> track bfd A.B.C.D` | Neighbor IP address to track |
+| `[no] vrrp <1-255> track bfd A.B.C.D decrement <1-255>` | Decrement value |
 | `[no] zone-member security` | Security zone |
 | `[no] zone-member security WORD` | Zone name |
 <!-- END GENERATED COMMANDS -->
@@ -1098,6 +1120,7 @@ show ip arp inspection
 | `show access-lists` | List access lists |
 | `show access-lists <1-2699>/WORD` | Access list number or name |
 | `show arp` | Arp table |
+| `show bfd neighbors` | BFD session state |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |
 | `show interfaces` | Interface status and configuration |
@@ -1139,6 +1162,8 @@ show ip arp inspection
 | `show mac address-table` | MAC forwarding table |
 | `show nve peers` | NVE peer VTEPs |
 | `show nve vni` | VNI status |
+| `show sdwan policy` | SD-WAN policies and the active path |
+| `show segment-routing srv6` | SRv6 locator, policies and counters |
 | `show spanning-tree` | Spanning tree topology |
 | `show spanning-tree vlan <1-4094>` | VLAN |
 | `show version` | System hardware and software status |
@@ -1181,6 +1206,7 @@ show ip arp inspection
 | `show archive` | Configuration archive information |
 | `show archive config differences` | Differences from the last checkpoint |
 | `show arp` | Arp table |
+| `show bfd neighbors` | BFD session state |
 | `show clock` | Display the system clock |
 | `show history` | Display the session command history |
 | `show interfaces` | Interface status and configuration |
@@ -1237,6 +1263,8 @@ show ip arp inspection
 | `show nve peers` | NVE peer VTEPs |
 | `show nve vni` | VNI status |
 | `show running-config` | Current operating configuration |
+| `show sdwan policy` | SD-WAN policies and the active path |
+| `show segment-routing srv6` | SRv6 locator, policies and counters |
 | `show spanning-tree` | Spanning tree topology |
 | `show spanning-tree vlan <1-4094>` | VLAN |
 | `show startup-config` | Contents of startup configuration |
@@ -1277,6 +1305,8 @@ show ip arp inspection
 | `[no] access-list <1-2699> permit LINE` | Source/protocol specification |
 | `[no] access-list <1-2699> deny LINE` | Source/protocol specification |
 | `[no] access-list <1-2699> remark LINE` | Comment up to 100 characters |
+| `[no] bfd neighbor A.B.C.D` | Neighbor IP address |
+| `[no] bfd neighbor A.B.C.D interval <50-9999> min_rx <50-9999> multiplier <3-50>` | count |
 | `crypto key generate rsa` | Generate RSA keys |
 | `crypto key generate rsa general-keys` | Generate a general purpose RSA key pair |
 | `crypto key generate rsa general-keys modulus <360-4096>` | size of the key modulus |
@@ -1364,6 +1394,16 @@ show ip arp inspection
 | `[no] router isis WORD` | ISO routing area tag |
 | `[no] router eigrp <1-65535>` | Autonomous System |
 | `[no] router bgp <1-4294967295>` | Autonomous system number |
+| `[no] sdwan policy WORD` | Policy name |
+| `[no] sdwan policy WORD match A.B.C.D/LEN` | A.B.C.D/LEN |
+| `[no] sdwan policy WORD path A.B.C.D` | Next-hop IP address |
+| `[no] sdwan policy WORD path A.B.C.D transport WORD` | Label |
+| `[no] sdwan policy WORD path A.B.C.D sla loss <0-100> latency <0-100000>` | milliseconds |
+| `[no] sdwan policy WORD path A.B.C.D loss <0-100> latency <0-100000>` | milliseconds |
+| `[no] segment-routing srv6 locator X:X:X:X::X/<0-128>` | IPv6 prefix X:X::X/len |
+| `[no] segment-routing srv6 policy WORD` | Policy name |
+| `[no] segment-routing srv6 policy WORD destination X:X:X:X::X/<0-128>` | IPv6 prefix |
+| `[no] segment-routing srv6 policy WORD segment-list LINE` | SID [SID ...] |
 | `[no] snmp-server community WORD` | SNMP community string |
 | `[no] snmp-server community WORD RO` | Read-only access with this community string |
 | `[no] snmp-server community WORD RW` | Read-write access with this community string |
@@ -1465,6 +1505,8 @@ show ip arp inspection
 | `[no] standby <0-255> ip A.B.C.D` | Virtual IP address |
 | `[no] standby <0-255> priority <0-255>` | Priority value |
 | `[no] standby <0-255> preempt` | Overthrow lower priority Active routers |
+| `[no] standby <0-255> track bfd A.B.C.D` | Neighbor IP address to track |
+| `[no] standby <0-255> track bfd A.B.C.D decrement <1-255>` | Decrement value |
 | `[no] switchport mode` | Set trunking mode of the interface |
 | `[no] switchport mode access` | Set trunking mode to ACCESS unconditionally |
 | `[no] switchport mode trunk` | Set trunking mode to TRUNK unconditionally |
@@ -1494,6 +1536,8 @@ show ip arp inspection
 | `[no] vrrp <1-255> ip A.B.C.D` | Virtual IP address |
 | `[no] vrrp <1-255> priority <0-255>` | Priority value |
 | `[no] vrrp <1-255> preempt` | Overthrow lower priority Active routers |
+| `[no] vrrp <1-255> track bfd A.B.C.D` | Neighbor IP address to track |
+| `[no] vrrp <1-255> track bfd A.B.C.D decrement <1-255>` | Decrement value |
 | `[no] authentication port-control auto` | PortState will be set to AUTO |
 | `[no] authentication port-control force-authorized` | PortState set to Authorized |
 | `[no] dot1x pae authenticator` | Set pae type as Authenticator |

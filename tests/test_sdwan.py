@@ -158,3 +158,153 @@ def test_sdwan_persists_round_trip():
     assert r1b.sdwan[0]["match"] == "10.9.9.0/24"
     assert [p["nexthop"] for p in r1b.sdwan[0]["paths"]] == ["10.0.12.2", "10.0.13.2"]
     assert r1b.route_lookup(IPv4Address("10.9.9.9"))[1] == IPv4Address("10.0.12.2")
+
+
+# ------------------------------------------------------------------- native CLI
+def _run(cli, *cmds):
+    bad = []
+    for c in cmds:
+        out = []
+        cli.execute(c, out.append)
+        s = "".join(out)
+        if "Invalid" in s or "Ambiguous" in s or "Incomplete" in s:
+            bad.append((c, s))
+    return bad
+
+
+def _running(cli):
+    out = []
+    cli.execute("show running-config", out.append)
+    return "".join(out)
+
+
+def test_srv6_cli_configures_and_round_trips():
+    t, r1, r2, r3 = _srv6_topology()
+    cli = r1.create_cli()
+    assert not _run(cli, "enable", "configure terminal",
+                    "segment-routing srv6 locator 2001:db8:aaaa::1/128",
+                    "segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64",
+                    "segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3", "end")
+    assert "TO_DC" in r1.srv6_policies
+    assert [str(s) for s in r1.srv6_policies["TO_DC"].sids] == ["2001:db8:aaaa::2", "2001:db8:aaaa::3"]
+    assert _ping6(t, r1, "2001:db8:dead::9") == 3
+    assert r1.srv6_stats.get("steered", 0) == 3
+    rc = [ln for ln in _running(cli).splitlines() if "srv6" in ln]
+    r1b = _dev(topology_from_dict(topology_to_dict(t), Topology()), "R1")
+    cli2 = r1b.create_cli()
+    assert not _run(cli2, "enable", "configure terminal", *rc, "end")
+    assert str(r1b.srv6_policies["TO_DC"].dst) == "2001:db8:dead::/64"
+
+
+def test_sdwan_cli_configures_and_round_trips():
+    t, r1, r2, r3 = _sdwan_topology()
+    r1.sdwan = []                                          # start clean, configure from the CLI
+    cli = r1.create_cli()
+    assert not _run(cli, "enable", "configure terminal",
+                    "sdwan policy DC match 10.9.9.0/24",
+                    "sdwan policy DC path 10.0.12.2 transport MPLS",
+                    "sdwan policy DC path 10.0.12.2 sla loss 2 latency 150",
+                    "sdwan policy DC path 10.0.13.2 transport Internet",
+                    "sdwan policy DC path 10.0.13.2 sla loss 2 latency 150", "end")
+    assert r1.route_lookup(IPv4Address("10.9.9.9"))[1] == IPv4Address("10.0.12.2")
+    rc = [ln for ln in _running(cli).splitlines() if "sdwan" in ln]
+    cli2 = _dev(topology_from_dict(topology_to_dict(t), Topology()), "R1").create_cli()
+    assert not _run(cli2, "enable", "configure terminal", *rc, "end")
+
+
+# ------------------------------------------------------------------- BFD
+def _bfd_topology():
+    """R1 reaches the data centre over a primary uplink through a switch (so the local
+    port stays up when the far end fails) and a direct backup uplink."""
+    t = Topology()
+    r1, r2, r3 = (t.add_device("cisco-2911", n) for n in ("R1", "R2", "R3"))
+    sw = t.add_device("cisco-2960", "SW1")
+    t.connect(r1.get_port("gi0/0"), sw.get_port("fa0/1"))      # primary via switch
+    t.connect(r2.get_port("gi0/0"), sw.get_port("fa0/2"))
+    t.connect(r1.get_port("gi0/1"), r3.get_port("gi0/0"))      # backup, direct
+
+    def ip4(r, name, addr):
+        p = r.get_port(name)
+        p.ip = IPv4Interface(addr)
+        p.set_admin(True)
+    ip4(r1, "gi0/0", "10.0.12.1/24")
+    ip4(r2, "gi0/0", "10.0.12.2/24")
+    ip4(r1, "gi0/1", "10.0.13.1/24")
+    ip4(r3, "gi0/0", "10.0.13.2/24")
+    r1.sdwan = [{"name": "DC", "match": "10.9.9.0/24", "paths": [
+        {"nexthop": "10.0.12.2", "label": "MPLS", "loss": 0.0, "latency": 10.0, "sla_loss": 2.0, "sla_latency": 150.0},
+        {"nexthop": "10.0.13.2", "label": "Internet", "loss": 0.0, "latency": 10.0, "sla_loss": 2.0,
+         "sla_latency": 150.0}]}]
+    r1.bfd = {"10.0.12.2": {"min_tx": 300, "min_rx": 300, "multiplier": 3}}
+    t.engine.run(max_time=3000)
+    return t, r1, r2, r3
+
+
+def test_bfd_withdraws_sdwan_path_on_far_end_failure():
+    t, r1, r2, r3 = _bfd_topology()
+    dst = IPv4Address("10.9.9.9")
+    assert r1._bfd_up("10.0.12.2")
+    assert r1.route_lookup(dst)[1] == IPv4Address("10.0.12.2")       # primary while the neighbour is up
+    r2.get_port("gi0/0").set_admin(False)                           # far end down; R1's local port stays up
+    t.engine.run(max_time=2000)
+    assert r1.get_port("gi0/0").is_up                               # link to the switch is still up
+    assert not r1._bfd_up("10.0.12.2")                             # but BFD detects the neighbour is gone
+    assert r1.route_lookup(dst)[1] == IPv4Address("10.0.13.2")      # failed over to the backup
+
+
+def test_bfd_tracking_steps_down_fhrp_priority():
+    from netemu.core.cli.base import fhrp_set
+    t = Topology()
+    r1, up = t.add_device("cisco-2911", "R1"), t.add_device("cisco-2911", "UP")
+    sw = t.add_device("cisco-2960", "SW")
+    r2 = t.add_device("cisco-2911", "R2")
+    t.connect(r1.get_port("gi0/0"), sw.get_port("fa0/1"))
+    t.connect(r2.get_port("gi0/0"), sw.get_port("fa0/2"))
+    t.connect(r1.get_port("gi0/1"), up.get_port("gi0/0"))
+    for r, a in ((r1, "10.0.0.1/24"), (r2, "10.0.0.2/24")):
+        p = r.get_port("gi0/0"); p.ip = IPv4Interface(a); p.set_admin(True)
+    p = r1.get_port("gi0/1"); p.ip = IPv4Interface("10.9.0.1/24"); p.set_admin(True)
+    p = up.get_port("gi0/0"); p.ip = IPv4Interface("10.9.0.9/24"); p.set_admin(True)
+    fhrp_set(r1, r1.get_port("gi0/0"), "hsrp", 1, "vip", "10.0.0.254", False)
+    fhrp_set(r1, r1.get_port("gi0/0"), "hsrp", 1, "priority", 120, False)
+    fhrp_set(r1, r1.get_port("gi0/0"), "hsrp", 1, "track", ("10.9.0.9", 30), False)
+    r1.bfd = {"10.9.0.9": {"min_tx": 300, "min_rx": 300, "multiplier": 3}}
+    t.engine.run(max_time=2000)
+    g = next(iter(r1.fhrp.groups.values()))
+    assert r1.fhrp.eff_priority(g) == 120
+    up.get_port("gi0/0").set_admin(False)
+    t.engine.run(max_time=1000)
+    assert not r1._bfd_up("10.9.0.9")
+    assert r1.fhrp.eff_priority(g) == 90                             # 120 - 30 decrement
+
+
+def test_bfd_and_track_persist_round_trip():
+    t, r1, r2, r3 = _bfd_topology()
+    from netemu.core.cli.base import fhrp_set
+    fhrp_set(r1, r1.get_port("gi0/1"), "vrrp", 2, "vip", "10.0.13.254", False)
+    fhrp_set(r1, r1.get_port("gi0/1"), "vrrp", 2, "track", ("10.0.12.2", 20), False)
+    r1b = _dev(topology_from_dict(topology_to_dict(t), Topology()), "R1")
+    assert r1b.bfd == {"10.0.12.2": {"min_tx": 300, "min_rx": 300, "multiplier": 3}}
+    g = next(g for g in r1b.fhrp.groups.values() if g.proto == "vrrp")
+    assert g.track == ("10.0.12.2", 20)
+
+
+# ------------------------------------------------------------------- SRH in pcap
+def test_srv6_srh_serializes_into_pcap():
+    import struct
+
+    from netemu.core import pcap
+    from netemu.core.routing.srv6 import Srh
+    from netemu.core.stack.ipv6 import IPv6Packet
+
+    class _Icmp6:
+        type, code, ident, seq, target = 128, 0, 1, 1, None
+    srh = Srh((IPv6Address("2001:db8:aaaa::2"), IPv6Address("2001:db8:aaaa::3")), IPv6Address("2001:db8:dead::9"))
+    pkt = IPv6Packet(IPv6Address("2001:db8:12::1"), IPv6Address("2001:db8:aaaa::2"), 64, _Icmp6(), 58, srh)
+    b = pcap.ipv6_bytes(pkt)
+    assert b[6] == 43                                               # IPv6 next header = Routing (SRH)
+    srh_nh, ext_len, rtype, segs_left, last, flags = struct.unpack("!BBBBBB", b[40:46])
+    assert rtype == 4 and srh_nh == 58 and segs_left == 2 and last == 2
+    segs = [str(IPv6Address(b[48 + 16 * i:64 + 16 * i])) for i in range(last + 1)]
+    assert segs[0] == "2001:db8:dead::9"                            # SL[0] is the final destination
+    assert b[48 + 16 * (last + 1)] == 128                          # the ICMPv6 echo follows the SRH

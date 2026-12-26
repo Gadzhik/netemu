@@ -444,6 +444,12 @@ For bulk-configuring many devices from one template, and rollback through the GU
 | `display isis peer` | Neighbours |
 | `display isis lsdb` | Link state database |
 | `display nat64 session all` | All |
+| `display segment-routing ipv6` | SRv6 locator, policies and counters |
+| `display sdwan` | SD-WAN |
+| `display sdwan policy` | Policies |
+| `display bfd` | BFD |
+| `display bfd session` | Sessions |
+| `display bfd session all` | All sessions |
 | `display logbuffer` | Log buffer |
 | `display info-center` | Information center |
 | `display ntp-service status` | Status |
@@ -519,6 +525,12 @@ For bulk-configuring many devices from one template, and rollback through the GU
 | `display isis peer` | Neighbours |
 | `display isis lsdb` | Link state database |
 | `display nat64 session all` | All |
+| `display segment-routing ipv6` | SRv6 locator, policies and counters |
+| `display sdwan` | SD-WAN |
+| `display sdwan policy` | Policies |
+| `display bfd` | BFD |
+| `display bfd session` | Sessions |
+| `display bfd session all` | All sessions |
 | `display logbuffer` | Log buffer |
 | `display info-center` | Information center |
 | `display ntp-service status` | Status |
@@ -583,6 +595,19 @@ For bulk-configuring many devices from one template, and rollback through the GU
 | `[undo] dhcpv6 pool STRING<1-31>` | Pool name |
 | `[undo] nat64 enable` | Enable NAT64 |
 | `[undo] nat64 prefix X:X:X:X::X prefix-length INTEGER<32-96>` | Length |
+| `[undo] segment-routing ipv6 locator` | SRv6 locator prefix (this node's SID block) |
+| `[undo] segment-routing ipv6 locator X:X:X:X::X/<0-128>` | X:X::X/len |
+| `[undo] segment-routing ipv6 policy STRING` | Policy name |
+| `[undo] segment-routing ipv6 policy STRING destination X:X:X:X::X/<0-128>` | X:X::X/len |
+| `[undo] segment-routing ipv6 policy STRING segment-list LINE` | SID [SID ...] |
+| `[undo] sdwan policy STRING` | Policy name |
+| `[undo] sdwan policy STRING match A.B.C.D/LEN` | A.B.C.D/len |
+| `[undo] sdwan policy STRING path A.B.C.D` | Next-hop IP |
+| `[undo] sdwan policy STRING path A.B.C.D transport STRING` | Label |
+| `[undo] sdwan policy STRING path A.B.C.D sla loss INTEGER<0-100> latency INTEGER<0-100000>` | ms |
+| `[undo] sdwan policy STRING path A.B.C.D loss INTEGER<0-100> latency INTEGER<0-100000>` | ms |
+| `[undo] bfd session peer-ip A.B.C.D` | Peer IP |
+| `[undo] bfd session peer-ip A.B.C.D min-tx-interval INTEGER<50-9999> min-rx-interval INTEGER<50-9999> detect-multiplier INTEGER<3-50>` | count |
 | `[undo] info-center loghost A.B.C.D` | IP address |
 | `[undo] info-center enable` | Enable the information center |
 | `[undo] snmp-agent` | SNMP agent |
@@ -650,6 +675,12 @@ For bulk-configuring many devices from one template, and rollback through the GU
 | `display isis peer` | Neighbours |
 | `display isis lsdb` | Link state database |
 | `display nat64 session all` | All |
+| `display segment-routing ipv6` | SRv6 locator, policies and counters |
+| `display sdwan` | SD-WAN |
+| `display sdwan policy` | Policies |
+| `display bfd` | BFD |
+| `display bfd session` | Sessions |
+| `display bfd session all` | All sessions |
 | `display logbuffer` | Log buffer |
 | `display info-center` | Information center |
 | `display ntp-service status` | Status |
@@ -720,6 +751,8 @@ For bulk-configuring many devices from one template, and rollback through the GU
 | `[undo] vrrp vrid INTEGER<1-255> virtual-ip A.B.C.D` | IP address |
 | `[undo] vrrp vrid INTEGER<1-255> priority INTEGER<1-254>` | Priority |
 | `[undo] vrrp vrid INTEGER<1-255> preempt-mode disable` | Disable preemption |
+| `[undo] vrrp vrid INTEGER<1-255> track bfd peer-ip A.B.C.D` | Peer IP |
+| `[undo] vrrp vrid INTEGER<1-255> track bfd peer-ip A.B.C.D reduced INTEGER<1-254>` | Value |
 | `[undo] ospfv3 INTEGER<1-65535> area IPADDR<X.X.X.X>/INTEGER` | Area ID |
 | `[undo] ospfv3 cost INTEGER<1-65535>` | Cost |
 | `[undo] ripng INTEGER<1-65535> enable` | Enable RIPng on the interface |
@@ -1038,6 +1071,8 @@ For bulk-configuring many devices from one template, and rollback through the GU
 | `[undo] vrrp vrid INTEGER<1-255> virtual-ip A.B.C.D` | IP address |
 | `[undo] vrrp vrid INTEGER<1-255> priority INTEGER<1-254>` | Priority |
 | `[undo] vrrp vrid INTEGER<1-255> preempt-mode disable` | Disable preemption |
+| `[undo] vrrp vrid INTEGER<1-255> track bfd peer-ip A.B.C.D` | Peer IP |
+| `[undo] vrrp vrid INTEGER<1-255> track bfd peer-ip A.B.C.D reduced INTEGER<1-254>` | Value |
 | `[undo] ospfv3 INTEGER<1-65535> area IPADDR<X.X.X.X>/INTEGER` | Area ID |
 | `[undo] ospfv3 cost INTEGER<1-65535>` | Cost |
 | `[undo] ripng INTEGER<1-65535> enable` | Enable RIPng on the interface |

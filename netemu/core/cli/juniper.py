@@ -9,6 +9,7 @@ import copy
 
 from ..addresses import IPv4Address, IPv4Interface, IPv4Network
 from ..stack.icmp import PingListener, TraceListener
+from . import base as _base
 from . import parser as P
 from .base import TreeSession, make_ping, make_trace
 from .render import uptime_text
@@ -190,7 +191,65 @@ class JunosSession(TreeSession):
                                                  P.kw("neighbor", "Neighbor interface",
                                                       P.arg(P.WordArg("<interface_name>"), "Interface name",
                                                             handler=lambda s, a, n: s.cfg_v6igp("ripng", a[1], None)))))]),
-                     handler=(lambda s, a, n: s.cfg_v6igp_delete("ripng")) if dl else None)]
+                     handler=(lambda s, a, n: s.cfg_v6igp_delete("ripng")) if dl else None),
+                P.kw("srv6", "Segment Routing over IPv6 (SRv6)",
+                     P.kw("locator", "SRv6 locator prefix (this node's SID block)",
+                          *([] if dl else [P.arg(P.Ipv6PrefixArg(), "X:X::X/len",
+                                                 handler=lambda s, a, n: s.cfg_srv6_locator(a[0]))]),
+                          handler=(lambda s, a, n: s.cfg_srv6_locator(None, delete=True)) if dl else None),
+                     P.kw("policy", "SRv6 steering policy",
+                          P.arg(P.WordArg("<name>"), "Policy name",
+                                *([] if dl else [
+                                    P.kw("destination", "Destination prefix this policy steers",
+                                         P.arg(P.Ipv6PrefixArg(), "X:X::X/len",
+                                               handler=lambda s, a, n: s.cfg_srv6_dest(a[0], a[1]))),
+                                    P.kw("segment-list", "Ordered End SID list (waypoints)",
+                                         P.arg(P.LineArg(), "SID [SID ...]",
+                                               handler=lambda s, a, n: s.cfg_srv6_seglist(a[0], a[1])))]),
+                                handler=(lambda s, a, n: s.cfg_srv6_del(a[0])) if dl else None)),
+                     handler=(lambda s, a, n: s.cfg_srv6_clear()) if dl else None),
+                P.kw("sdwan", "SD-WAN policy-based path selection",
+                     P.kw("policy", "SD-WAN policy",
+                          P.arg(P.WordArg("<name>"), "Policy name",
+                                *([P.kw("path", "WAN uplink next hop",
+                                        P.arg(P.IpArg(), "Next-hop IP",
+                                              handler=lambda s, a, n: s.cfg_sdwan_path(a[0], a[1], delete=True)))]
+                                  if dl else [
+                                    P.kw("match", "Destination prefix this policy applies to",
+                                         P.arg(P.PrefixArg(), "A.B.C.D/len",
+                                               handler=lambda s, a, n: s.cfg_sdwan_match(a[0], a[1]))),
+                                    P.kw("path", "WAN uplink next hop for this policy",
+                                         P.arg(P.IpArg(), "Next-hop IP",
+                                               P.kw("transport", "Transport / color label",
+                                                    P.arg(P.WordArg("<label>"), "Label",
+                                                          handler=lambda s, a, n: s.cfg_sdwan_path(a[0], a[1], label=a[2]))),
+                                               P.kw("sla", "Service-level bound for this path",
+                                                    P.kw("loss", "Max tolerated loss percent",
+                                                         P.arg(P.NumArg(0, 100, "<0-100>"), "percent",
+                                                               P.kw("latency", "Max tolerated latency (ms)",
+                                                                    P.arg(P.NumArg(0, 100000, "<0-100000>"), "ms",
+                                                                          handler=lambda s, a, n: s.cfg_sdwan_path(a[0], a[1], sla_loss=a[2], sla_latency=a[3])))))),
+                                               P.kw("metric", "Measured loss/latency (live demo values)",
+                                                    P.kw("loss", "Measured loss percent",
+                                                         P.arg(P.NumArg(0, 100, "<0-100>"), "percent",
+                                                               P.kw("latency", "Measured latency (ms)",
+                                                                    P.arg(P.NumArg(0, 100000, "<0-100000>"), "ms",
+                                                                          handler=lambda s, a, n: s.cfg_sdwan_path(a[0], a[1], loss=a[2], latency=a[3])))))),
+                                               handler=lambda s, a, n: s.cfg_sdwan_path(a[0], a[1])))]),
+                                handler=(lambda s, a, n: s.cfg_sdwan_del(a[0])) if dl else None)),
+                     handler=(lambda s, a, n: s.cfg_sdwan_clear()) if dl else None),
+                P.kw("bfd", "Bidirectional Forwarding Detection",
+                     P.kw("neighbor", "BFD session next hop",
+                          P.arg(P.IpArg(), "Neighbor IP",
+                                *([] if dl else [
+                                    P.kw("minimum-interval", "Desired/required interval (ms)",
+                                         P.arg(P.NumArg(50, 9999, "<50-9999>"), "ms",
+                                               P.kw("multiplier", "Detect multiplier",
+                                                    P.arg(P.NumArg(3, 50, "<3-50>"), "count",
+                                                          handler=lambda s, a, n: s.cfg_bfd(a[0], a[1], a[2])))))]),
+                                handler=(lambda s, a, n: s.cfg_bfd(a[0], delete=True)) if dl else
+                                        (lambda s, a, n: s.cfg_bfd(a[0])))),
+                     handler=(lambda s, a, n: s.cfg_bfd_clear()) if dl else None)]
         oshow = next(x for x in t["oper"] if x.word == "show")
         oshow.children += [
             P.kw("ospf3", "Show OSPFv3 information",
@@ -198,7 +257,14 @@ class JunosSession(TreeSession):
                  P.kw("database", "Show the OSPFv3 link-state database", handler=lambda s, a, n: __import__(
                      "netemu.core.cli.base", fromlist=["x"]).ospf6_database_text(s.device))),
             P.kw("ripng", "Show RIPng information",
-                 P.kw("neighbor", "Show neighbor status", handler=lambda s, a, n: s.show_v6igp("ripng")))]
+                 P.kw("neighbor", "Show neighbor status", handler=lambda s, a, n: s.show_v6igp("ripng"))),
+            P.kw("srv6", "Show SRv6 locator, policies and counters", handler=lambda s, a, n: s.show_srv6()),
+            P.kw("sdwan", "Show SD-WAN policy-based path selection",
+                 P.kw("policy", "Policies", handler=lambda s, a, n: s.show_sdwan()),
+                 handler=lambda s, a, n: s.show_sdwan()),
+            P.kw("bfd", "Show BFD sessions",
+                 P.kw("session", "Sessions", handler=lambda s, a, n: s.show_bfd()),
+                 handler=lambda s, a, n: s.show_bfd())]
         ifs = next(x for x in set_root.children if x.word == "interfaces")
         node = ifs.children[0]                                    # <interface>
         unit = next(x for x in node.children if x.word == "unit")
@@ -1124,6 +1190,10 @@ class JunosSession(TreeSession):
                 g["preempt"] = False
             elif w == ["accept-data"]:
                 pass
+            elif w[0] == "track" and len(w) >= 3 and w[1] == "bfd-liveness":
+                __import__("ipaddress").IPv4Address(w[2])
+                dec = int(w[4]) if len(w) >= 5 and w[3] == "priority-cost" else 10
+                g["track"] = {"ip": w[2], "decrement": dec}
             else:
                 raise ValueError
         except (ValueError, IndexError):
@@ -1141,6 +1211,145 @@ class JunosSession(TreeSession):
             if act and g.state != "master":
                 lines.append(f"{'':<65}{'mas':<6}{act}")
         return "\n".join(lines)
+
+    # -- SRv6 / SD-WAN / BFD (candidate) -----------------------------------------------------
+    def _cand_srv6(self):
+        return self.candidate.setdefault("srv6", {"locator": None, "policies": []})
+
+    def cfg_srv6_locator(self, prefix, delete=False):
+        from ipaddress import IPv6Network
+        s6 = self._cand_srv6()
+        s6["locator"] = None if (delete or prefix is None) else str(IPv6Network(prefix, strict=False))
+        if not s6["locator"] and not s6["policies"]:
+            self.candidate.pop("srv6", None)
+        return None
+
+    def cfg_srv6_clear(self):
+        self.candidate.pop("srv6", None)
+        return None
+
+    def _cand_srv6_pol(self, name, create=False):
+        pols = self._cand_srv6()["policies"]
+        p = next((x for x in pols if x["name"] == name), None)
+        if p is None and create:
+            p = {"name": name, "dst": "::/0", "sids": []}
+            pols.append(p)
+        return p
+
+    def cfg_srv6_dest(self, name, prefix):
+        from ipaddress import IPv6Network
+        self._cand_srv6_pol(name, create=True)["dst"] = str(IPv6Network(prefix, strict=False))
+        return None
+
+    def cfg_srv6_seglist(self, name, line):
+        from ipaddress import IPv6Address
+        sids = []
+        for tok in line.split():
+            try:
+                sids.append(str(IPv6Address(tok)))
+            except ValueError:
+                return self.err_invalid(self.prompt, 0)
+        self._cand_srv6_pol(name, create=True)["sids"] = sids
+        return None
+
+    def cfg_srv6_del(self, name):
+        s6 = self._cand_srv6()
+        s6["policies"] = [x for x in s6["policies"] if x["name"] != name]
+        if not s6["policies"] and not s6["locator"]:
+            self.candidate.pop("srv6", None)
+        return None
+
+    def _cand_sdwan_pol(self, name, create=False):
+        lst = self.candidate.setdefault("sdwan", [])
+        p = next((x for x in lst if x.get("name") == name), None)
+        if p is None and create:
+            p = {"name": name, "match": "0.0.0.0/0", "paths": []}
+            lst.append(p)
+        return p
+
+    def cfg_sdwan_match(self, name, prefix):
+        self._cand_sdwan_pol(name, create=True)["match"] = str(prefix)
+        return None
+
+    def cfg_sdwan_path(self, name, nexthop, label=None, loss=None, latency=None,
+                       sla_loss=None, sla_latency=None, delete=False):
+        nh = str(nexthop)
+        pol = self._cand_sdwan_pol(name, create=not delete)
+        if pol is None:
+            return None
+        if delete:
+            pol["paths"] = [p for p in pol["paths"] if p.get("nexthop") != nh]
+            return None
+        path = next((p for p in pol["paths"] if p.get("nexthop") == nh), None)
+        if path is None:
+            path = {"nexthop": nh, "label": "", "loss": 0.0, "latency": 0.0,
+                    "sla_loss": 100.0, "sla_latency": 1e9}
+            pol["paths"].append(path)
+        if label is not None:
+            path["label"] = str(label)
+        if loss is not None:
+            path["loss"] = float(loss)
+        if latency is not None:
+            path["latency"] = float(latency)
+        if sla_loss is not None:
+            path["sla_loss"] = float(sla_loss)
+        if sla_latency is not None:
+            path["sla_latency"] = float(sla_latency)
+        return None
+
+    def cfg_sdwan_del(self, name):
+        self.candidate["sdwan"] = [p for p in self.candidate.get("sdwan", []) if p.get("name") != name]
+        if not self.candidate["sdwan"]:
+            self.candidate.pop("sdwan", None)
+        return None
+
+    def cfg_sdwan_clear(self):
+        self.candidate.pop("sdwan", None)
+        return None
+
+    def cfg_bfd(self, ip, tx=None, mult=None, delete=False):
+        b = self.candidate.setdefault("bfd", {})
+        ip = str(ip)
+        if delete:
+            b.pop(ip, None)
+        else:
+            b[ip] = {"min_tx": int(tx) if tx else 300, "min_rx": int(tx) if tx else 300,
+                     "multiplier": int(mult) if mult else 3}
+        if not b:
+            self.candidate.pop("bfd", None)
+        return None
+
+    def cfg_bfd_clear(self):
+        self.candidate.pop("bfd", None)
+        return None
+
+    def show_srv6(self):
+        return "\n".join(_base.srv6_show_lines(self.device))
+
+    def show_sdwan(self):
+        rows = _base.sdwan_show_rows(self.device)
+        if not rows:
+            return "SD-WAN policy not configured"
+        out = []
+        for name, match, paths in rows:
+            out.append(f"Policy: {name}, Match: {match}")
+            for active, nh, lab, loss, sloss, lat, slat in paths:
+                star = "*" if active else " "
+                labs = f" [{lab}]" if lab else ""
+                sloss_s = "-" if sloss >= 100.0 else f"{sloss:g}"
+                slat_s = "-" if slat >= 1e9 else f"{int(slat)}"
+                out.append(f"  {star} {nh}{labs}  loss {loss:g}%/{sloss_s}%  latency {lat:g}/{slat_s}ms")
+        return "\n".join(out)
+
+    def show_bfd(self):
+        dev = self.device
+        if not dev.bfd:
+            return "BFD session not configured"
+        out = [f"{'Address':<18}{'State':<8}{'Interface':<12}Detect Transmit", "-" * 52]
+        for ip, c in sorted(dev.bfd.items()):
+            st = "Up" if dev._bfd_up(ip) else "Down"
+            out.append(f"{ip:<18}{st:<8}{'':<12}{c['multiplier'] * c['min_rx'] / 1000:g}    {c['min_tx'] / 1000:g}")
+        return "\n".join(out)
 
     # -- aggregated Ethernet (EX) -------------------------------------------------------------
     def cfg_ae_count(self, n):
@@ -2751,6 +2960,51 @@ def _age(now_ms: float) -> str:
     return f"{h:02d}:{m:02d}:{s:02d}"
 
 
+def _junos_overlay_block(cfg):
+    """SRv6 / SD-WAN / BFD statements under `protocols {` (Junos curly-brace style)."""
+    out = []
+    s6 = cfg.get("srv6") or {}
+    if s6.get("locator") or s6.get("policies"):
+        out.append("    srv6 {")
+        if s6.get("locator"):
+            out.append(f"        locator {s6['locator']};")
+        for pol in s6.get("policies", []):
+            out.append(f"        policy {pol['name']} {{")
+            out.append(f"            destination {pol['dst']};")
+            if pol.get("sids"):
+                out.append("            segment-list [ " + " ".join(pol["sids"]) + " ];")
+            out.append("        }")
+        out.append("    }")
+    if cfg.get("sdwan"):
+        out.append("    sdwan {")
+        for pol in cfg["sdwan"]:
+            out.append(f"        policy {pol['name']} {{")
+            out.append(f"            match {pol.get('match', '0.0.0.0/0')};")
+            for p in pol.get("paths", []):
+                stmts = []
+                if p.get("label"):
+                    stmts.append(f"transport {p['label']};")
+                sloss, slat = float(p.get("sla_loss", 100.0)), float(p.get("sla_latency", 1e9))
+                if sloss < 100.0 or slat < 1e9:
+                    stmts.append(f"sla loss {int(min(sloss, 100))} latency {int(min(slat, 100000))};")
+                loss, lat = float(p.get("loss", 0)), float(p.get("latency", 0))
+                if loss or lat:
+                    stmts.append(f"metric loss {int(min(loss, 100))} latency {int(min(lat, 100000))};")
+                if stmts:
+                    out.append(f"            path {p['nexthop']} {{ " + " ".join(stmts) + " }")
+                else:
+                    out.append(f"            path {p['nexthop']};")
+            out.append("        }")
+        out.append("    }")
+    if cfg.get("bfd"):
+        out.append("    bfd {")
+        for ip, b in cfg["bfd"].items():
+            out.append(f"        neighbor {ip} {{ minimum-interval {int(b.get('min_tx', 300))}; "
+                       f"multiplier {int(b.get('multiplier', 3))}; }}")
+        out.append("    }")
+    return out
+
+
 def render_config(device, cfg: dict) -> str:
     """Junos curly-brace configuration."""
     lines = ["## Last commit: by root", "version 21.4R3.15;", "system {",
@@ -2857,6 +3111,10 @@ def render_config(device, cfg: dict) -> str:
                             lines.append(f"                        priority {g['priority']};")
                         if g.get("preempt") is False:
                             lines.append("                        no-preempt;")
+                        if g.get("track"):
+                            lines += ["                        track {",
+                                      f"                            bfd-liveness {g['track']['ip']} "
+                                      f"priority-cost {g['track']['decrement']};", "                        }"]
                         lines.append("                    }")
                     lines.append("                }")
                 if ic.get("urpf"):
@@ -3005,6 +3263,17 @@ def render_config(device, cfg: dict) -> str:
                     break
         else:
             lines += ["protocols {"] + block + ["}"]
+    overlay = _junos_overlay_block(cfg)
+    if overlay:
+        if "protocols {" in lines:
+            depth, i = 0, lines.index("protocols {")
+            for j in range(i, len(lines)):
+                depth += lines[j].count("{") - lines[j].count("}")
+                if depth == 0:
+                    lines[j:j] = overlay
+                    break
+        else:
+            lines += ["protocols {"] + overlay + ["}"]
     ex = cfg.get("extra", {})
     if ex.get("filters"):
         lines += ["firewall {", "    family inet {"]

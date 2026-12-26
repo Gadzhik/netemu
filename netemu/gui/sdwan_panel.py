@@ -14,7 +14,7 @@ Two vendor-neutral config surfaces on one panel, selected per router:
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QGroupBox, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGroupBox, QHBoxLayout, QHeaderView,
                                QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -75,10 +75,10 @@ class SdwanPanel(QWidget):
         add2.addWidget(bp)
         v.addLayout(add2)
 
-        self.sdwan_table = QTableWidget(0, 8)
+        self.sdwan_table = QTableWidget(0, 9)
         self.sdwan_table.setHorizontalHeaderLabels([
             tr("Политика"), tr("Назначение"), tr("Транспорт"), tr("Шлюз"),
-            tr("Потери %"), tr("Задержка мс"), "SLA", tr("Активен")])
+            tr("Потери %"), tr("Задержка мс"), "SLA", "BFD", tr("Активен")])
         self.sdwan_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.sdwan_table.verticalHeader().setVisible(False)
         self.sdwan_table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -86,6 +86,9 @@ class SdwanPanel(QWidget):
         hint = QLabel(tr("Увеличьте потери или задержку пути сверх SLA — трафик перейдёт на следующий путь."))
         hint.setWordWrap(True)
         v.addWidget(hint)
+        hint2 = QLabel(tr("BFD следит за соседом: если он недоступен, путь исключается, даже когда локальный порт поднят."))
+        hint2.setWordWrap(True)
+        v.addWidget(hint2)
         return box
 
     def _add_policy(self):
@@ -159,8 +162,31 @@ class SdwanPanel(QWidget):
             self.sdwan_table.setItem(r, 3, QTableWidgetItem(str(p["nexthop"])))
             self.sdwan_table.setCellWidget(r, 4, self._metric_spin(p, "loss", 100.0))
             self.sdwan_table.setCellWidget(r, 5, self._metric_spin(p, "latency", 10000.0))
-            self.sdwan_table.setItem(r, 6, QTableWidgetItem(f"{p.get('sla_loss', 0):.0f}% / {p.get('sla_latency', 0):.0f}ms"))
-            self.sdwan_table.setItem(r, 7, QTableWidgetItem("★" if active else ""))
+            sla_lat = p.get("sla_latency", 0)
+            sla_txt = f"{p.get('sla_loss', 0):.0f}% / " + ("—" if sla_lat >= 1e9 else f"{sla_lat:.0f}ms")
+            self.sdwan_table.setItem(r, 6, QTableWidgetItem(sla_txt))
+            self.sdwan_table.setCellWidget(r, 7, self._bfd_cell(d, p))
+            self.sdwan_table.setItem(r, 8, QTableWidgetItem("★" if active else ""))
+
+    def _bfd_cell(self, d, path):
+        cb = QCheckBox()
+        nh = str(path["nexthop"])
+        on = nh in getattr(d, "bfd", {})
+        cb.setChecked(on)
+        if on:
+            up = d._bfd_up(nh)
+            cb.setText("▲" if up else "▼")
+            cb.setToolTip(tr("Сосед доступен") if up else tr("Сосед недоступен — путь исключён"))
+        cb.toggled.connect(lambda state, dev=d, n=nh: self._toggle_bfd(dev, n, state))
+        return cb
+
+    def _toggle_bfd(self, d, nexthop, on):
+        if on:
+            d.bfd.setdefault(nexthop, {"min_tx": 300, "min_rx": 300, "multiplier": 3})
+        else:
+            d.bfd.pop(nexthop, None)
+        self.window.ctl.engine.emit("device_changed", d)
+        self._fill_sdwan()
 
     def _metric_spin(self, path, key, top):
         sp = QDoubleSpinBox()

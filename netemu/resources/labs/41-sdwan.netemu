@@ -1,0 +1,405 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "8cb7efd523f9",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 180,
+   "y": 220,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "10.0.12.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.0.13.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "startup": null
+  },
+  {
+   "id": "153cc269bff6",
+   "model": "cisco-2911",
+   "name": "R2",
+   "x": 420,
+   "y": 120,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "10.0.12.2/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.9.9.2/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": [
+     {
+      "network": "10.0.13.0/24",
+      "next_hop": "10.9.9.3",
+      "interface": null,
+      "distance": 1
+     }
+    ]
+   },
+   "startup": null
+  },
+  {
+   "id": "ff7a0e706afd",
+   "model": "cisco-2911",
+   "name": "R3",
+   "x": 420,
+   "y": 320,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "10.0.13.2/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": "10.9.9.3/24",
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": [
+     {
+      "network": "10.0.12.0/24",
+      "next_hop": "10.9.9.2",
+      "interface": null,
+      "distance": 1
+     }
+    ]
+   },
+   "startup": null
+  },
+  {
+   "id": "6393106bdc65",
+   "model": "cisco-2960",
+   "name": "SW1",
+   "x": 620,
+   "y": 220,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Switch",
+    "interfaces": {
+     "FastEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/3": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/4": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/5": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/6": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/7": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/8": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/9": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/10": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/11": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/12": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/13": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/14": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/15": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/16": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/17": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/18": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/19": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/20": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/21": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/22": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/23": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/24": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     }
+    }
+   },
+   "startup": null
+  },
+  {
+   "id": "9fad15faf49b",
+   "model": "server",
+   "name": "DC",
+   "x": 800,
+   "y": 220,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "DC",
+    "interfaces": {
+     "FastEthernet0": {
+      "admin_up": true,
+      "ip": "10.9.9.9/24",
+      "description": "",
+      "ipv6": [],
+      "ipv6_enabled": true
+     }
+    },
+    "gateway": "10.9.9.2",
+    "dns": null,
+    "services": {
+     "dhcp": {
+      "enabled": false,
+      "pools": [],
+      "excluded": [],
+      "interfaces": null
+     },
+     "dns": {
+      "enabled": false,
+      "records": {}
+     },
+     "http": {
+      "enabled": true,
+      "pages": {}
+     },
+     "syslog": {
+      "enabled": true
+     },
+     "ntp": {
+      "enabled": true
+     },
+     "aaa": {
+      "radius": false,
+      "tacacs": false,
+      "secret": "netemu",
+      "users": {}
+     },
+     "files": {
+      "tftp": true,
+      "ftp": true,
+      "mail": false,
+      "domain": "netemu.lab",
+      "files": {},
+      "ftp_users": {
+       "cisco": "cisco"
+      },
+      "mail_users": {},
+      "mailboxes": {}
+     },
+     "iot": {
+      "enabled": false,
+      "rules": []
+     }
+    }
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "8cb7efd523f9",
+    "GigabitEthernet0/0"
+   ],
+   "b": [
+    "153cc269bff6",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "8cb7efd523f9",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "ff7a0e706afd",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "153cc269bff6",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "6393106bdc65",
+    "FastEthernet0/1"
+   ]
+  },
+  {
+   "a": [
+    "ff7a0e706afd",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "6393106bdc65",
+    "FastEthernet0/2"
+   ]
+  },
+  {
+   "a": [
+    "9fad15faf49b",
+    "FastEthernet0"
+   ],
+   "b": [
+    "6393106bdc65",
+    "FastEthernet0/3"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "SD-WAN: выбор канала по политике",
+  "text": "**SD-WAN (выбор пути по политике).** Офис (R1) подключён к дата-центру `10.9.9.0/24` по двум каналам: быстрый **MPLS** через R2 (next-hop `10.0.12.2`) и дешёвый **Internet** через R3 (next-hop `10.0.13.2`). Оба канала рабочие, но у R1 пока нет SD-WAN-политики, и трафик идёт как попало по обычной таблице маршрутов.\n\n1. Откройте **«Инструменты → SD-WAN и SRv6»** (`Ctrl+Shift+G`) и посмотрите раздел SD-WAN.\n2. На **R1** создайте политику для префикса `10.9.9.0/24` с двумя путями: основной — MPLS (`10.0.12.2`), резервный — Internet (`10.0.13.2`). Задайте границу SLA по потерям (например, 2%). В CLI: `sdwan policy DC match 10.9.9.0/24`, `sdwan policy DC path 10.0.12.2 transport MPLS`, `sdwan policy DC path 10.0.12.2 sla loss 2 latency 150`, затем те же команды для `10.0.13.2` (Internet).\n3. По желанию включите BFD на основной канал (`bfd neighbor 10.0.12.2`): так R1 быстро заметит отказ соседа и переключится на резерв.\n4. Проверьте `show sdwan policy`: трафик к дата-центру должен идти по MPLS (`★`), а при превышении SLA — уходить на Internet.\n\nЧем выбор пути по SLA отличается от обычной метрики маршрута?",
+  "checks": [
+   "sdwan R1 10.9.9.9 10.0.12.2 | R1 предпочитает MPLS и уходит на резерв при нарушении SLA",
+   "ping R1 10.9.9.9 | R1 достаёт дата-центр через SD-WAN"
+  ],
+  "translations": {
+   "en": {
+    "title": "SD-WAN: policy-based path selection",
+    "text": "**SD-WAN (policy-based path selection).** The office (R1) reaches the data centre `10.9.9.0/24` over two links: a fast **MPLS** link via R2 (next hop `10.0.12.2`) and a cheap **Internet** link via R3 (next hop `10.0.13.2`). Both links work, but R1 has no SD-WAN policy yet, so traffic just follows the plain routing table.\n\n1. Open **Tools -> SD-WAN and SRv6** (`Ctrl+Shift+G`) and look at the SD-WAN section.\n2. On **R1** create a policy for the prefix `10.9.9.0/24` with two paths: the primary is MPLS (`10.0.12.2`), the backup is Internet (`10.0.13.2`). Set an SLA loss bound (say 2%). In the CLI: `sdwan policy DC match 10.9.9.0/24`, `sdwan policy DC path 10.0.12.2 transport MPLS`, `sdwan policy DC path 10.0.12.2 sla loss 2 latency 150`, then the same for `10.0.13.2` (Internet).\n3. Optionally turn on BFD toward the primary (`bfd neighbor 10.0.12.2`) so R1 notices a neighbour failure quickly and fails over.\n4. Check `show sdwan policy`: traffic to the data centre should take MPLS (`*`), and move to Internet when the SLA is breached.\n\nHow does SLA-based path selection differ from an ordinary route metric?",
+    "checks": [
+     "R1 prefers MPLS and fails over to the backup on an SLA breach",
+     "R1 reaches the data centre over SD-WAN"
+    ]
+   }
+  },
+  "solution": "Политика SD-WAN на R1 предпочитает MPLS-путь (10.0.12.2); при нарушении SLA трафик уходит на резервный Internet-путь (10.0.13.2). BFD ускоряет обнаружение отказа соседа.",
+  "script": {
+   "R1": "enable\nconfigure terminal\nsdwan policy DC match 10.9.9.0/24\nsdwan policy DC path 10.0.12.2 transport MPLS\nsdwan policy DC path 10.0.12.2 sla loss 2 latency 150\nsdwan policy DC path 10.0.13.2 transport Internet\nsdwan policy DC path 10.0.13.2 sla loss 2 latency 150\nbfd neighbor 10.0.12.2\nend"
+  }
+ }
+}

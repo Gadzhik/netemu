@@ -286,6 +286,7 @@ Check: `/interface gre print`, `/system ntp client print`, `/snmp community prin
 | `/interface vrrp add` | Create a new item |
 | `/interface vrrp print` | Print values of item properties |
 | `/interface vrrp remove` | Remove item |
+| `/interface vrrp set` | Change item properties |
 
 **`/ip address`**
 
@@ -475,6 +476,14 @@ Check: `/interface gre print`, `/system ntp client print`, `/snmp community prin
 | `/queue simple print` | Print values of item properties |
 | `/queue simple remove` | Remove item |
 
+**`/routing bfd session`**
+
+| Command | Description |
+|---|---|
+| `/routing bfd session add` | Create a new item |
+| `/routing bfd session print` | Print values of item properties |
+| `/routing bfd session remove` | Remove item |
+
 **`/routing bgp advertisements`**
 
 | Command | Description |
@@ -553,6 +562,37 @@ Check: `/interface gre print`, `/system ntp client print`, `/snmp community prin
 | `/routing rip interface-template add` | Create a new item |
 | `/routing rip interface-template print` | Print values of item properties |
 | `/routing rip interface-template remove` | Remove item |
+
+**`/routing sdwan path`**
+
+| Command | Description |
+|---|---|
+| `/routing sdwan path add` | Create a new item |
+| `/routing sdwan path print` | Print values of item properties |
+| `/routing sdwan path remove` | Remove item |
+
+**`/routing sdwan policy`**
+
+| Command | Description |
+|---|---|
+| `/routing sdwan policy add` | Create a new item |
+| `/routing sdwan policy print` | Print values of item properties |
+| `/routing sdwan policy remove` | Remove item |
+
+**`/routing srv6`**
+
+| Command | Description |
+|---|---|
+| `/routing srv6 print` | Print values of item properties |
+| `/routing srv6 set` | Set the local SRv6 locator |
+
+**`/routing srv6 policy`**
+
+| Command | Description |
+|---|---|
+| `/routing srv6 policy add` | Create a new item |
+| `/routing srv6 policy print` | Print values of item properties |
+| `/routing srv6 policy remove` | Remove item |
 
 **`/snmp`**
 
@@ -723,6 +763,7 @@ Check: `/interface gre print`, `/system ntp client print`, `/snmp community prin
 | `/interface vrrp add` | Create a new item |
 | `/interface vrrp print` | Print values of item properties |
 | `/interface vrrp remove` | Remove item |
+| `/interface vrrp set` | Change item properties |
 
 **`/ip address`**
 
@@ -912,6 +953,14 @@ Check: `/interface gre print`, `/system ntp client print`, `/snmp community prin
 | `/queue simple print` | Print values of item properties |
 | `/queue simple remove` | Remove item |
 
+**`/routing bfd session`**
+
+| Command | Description |
+|---|---|
+| `/routing bfd session add` | Create a new item |
+| `/routing bfd session print` | Print values of item properties |
+| `/routing bfd session remove` | Remove item |
+
 **`/routing bgp advertisements`**
 
 | Command | Description |
@@ -990,6 +1039,37 @@ Check: `/interface gre print`, `/system ntp client print`, `/snmp community prin
 | `/routing rip interface-template add` | Create a new item |
 | `/routing rip interface-template print` | Print values of item properties |
 | `/routing rip interface-template remove` | Remove item |
+
+**`/routing sdwan path`**
+
+| Command | Description |
+|---|---|
+| `/routing sdwan path add` | Create a new item |
+| `/routing sdwan path print` | Print values of item properties |
+| `/routing sdwan path remove` | Remove item |
+
+**`/routing sdwan policy`**
+
+| Command | Description |
+|---|---|
+| `/routing sdwan policy add` | Create a new item |
+| `/routing sdwan policy print` | Print values of item properties |
+| `/routing sdwan policy remove` | Remove item |
+
+**`/routing srv6`**
+
+| Command | Description |
+|---|---|
+| `/routing srv6 print` | Print values of item properties |
+| `/routing srv6 set` | Set the local SRv6 locator |
+
+**`/routing srv6 policy`**
+
+| Command | Description |
+|---|---|
+| `/routing srv6 policy add` | Create a new item |
+| `/routing srv6 policy print` | Print values of item properties |
+| `/routing srv6 policy remove` | Remove item |
 
 **`/snmp`**
 

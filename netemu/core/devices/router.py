@@ -82,6 +82,7 @@ class Router(IpStack, Ip6Stack, Device):
         self.srv6_stats: dict = {}                  # runtime counters (steered / endpoint / decap)
         self.sdwan: list = []                       # SD-WAN policies: {name, match, paths:[{nexthop,loss,...}]}
         self._sdwan_active: dict = {}               # policy name -> index of the path currently chosen
+        self.bfd: dict = {}                         # BFD sessions: next-hop IP str -> {min_tx,min_rx,multiplier}
         self.acls: dict = {}                        # name -> security.acl.Acl
         self.firewall: list = []                    # RouterOS /ip firewall filter rules (AclRule)
         self.nat = None                             # security.nat.NatEngine
@@ -316,6 +317,7 @@ class Router(IpStack, Ip6Stack, Device):
         self.srv6_stats = {}
         self.sdwan = []
         self._sdwan_active = {}
+        self.bfd = {}
         self.disable_ospf()
         self.disable_bgp()
         self.disable_rip()
@@ -840,6 +842,31 @@ class Router(IpStack, Ip6Stack, Device):
                 return p
         return None
 
+    def _bfd_up(self, ip) -> bool:
+        """BFD liveness toward a next hop (computed, not signalled): our on-link
+        interface is up AND the neighbor interface that owns *ip* is up in the
+        topology.  Unlike plain link state this also catches a far-end failure
+        reached through an intermediate switch."""
+        try:
+            a = ip if isinstance(ip, IPv4Address) else IPv4Address(str(ip))
+        except (ValueError, TypeError):
+            return False
+        if self._connected_port_for(a) is None:
+            return False
+        topo = getattr(self.engine, "topology", None)
+        if topo is None:
+            return True                              # cannot verify the far end: assume reachable
+        for d in topo.devices.values():
+            for p in getattr(d, "ports", {}).values():
+                addrs = []
+                if getattr(p, "ip", None) is not None:
+                    addrs.append(p.ip.ip)
+                for x in getattr(p, "ip2", None) or []:
+                    addrs.append(x.ip)
+                if a in addrs:
+                    return bool(getattr(p, "is_up", False))
+        return False                                 # neighbor address not present: session down
+
     def _sdwan_resolve(self, dst: IPv4Address):
         """Pick the first SLA-compliant, resolvable path of the longest-matching SD-WAN policy.
 
@@ -866,6 +893,8 @@ class Router(IpStack, Ip6Stack, Device):
             port = self._connected_port_for(nh)
             if port is None:
                 continue
+            if self.bfd.get(str(nh)) is not None and not self._bfd_up(nh):
+                continue                             # BFD session down: withdraw this path entirely
             if fallback is None:
                 fallback = (port, nh, i)
             if float(p.get("loss", 0)) <= float(p.get("sla_loss", 100.0)) and \
@@ -981,6 +1010,8 @@ class Router(IpStack, Ip6Stack, Device):
         if self.sdwan:
             import copy as _copy
             cfg["sdwan"] = _copy.deepcopy(self.sdwan)
+        if self.bfd:
+            cfg["bfd"] = {k: dict(v) for k, v in self.bfd.items()}
         if self.policies:
             cfg["policies"] = {k: dict(v) for k, v in self.policies.items()}
         if self.acls:
@@ -1040,6 +1071,9 @@ class Router(IpStack, Ip6Stack, Device):
                                  for q in p.get("paths", [])]}
                       for p in cfg.get("sdwan", [])]
         self._sdwan_active = {}
+        self.bfd = {str(k): {"min_tx": int(v.get("min_tx", 300)), "min_rx": int(v.get("min_rx", 300)),
+                             "multiplier": int(v.get("multiplier", 3))}
+                    for k, v in (cfg.get("bfd") or {}).items()}
         self.policies = {k: dict(v) for k, v in cfg.get("policies", {}).items()}
         from ..security.acl import Acl, AclRule
         from ..security.nat import NatConfig

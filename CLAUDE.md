@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.17.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.19.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -52,7 +52,7 @@ python -m venv .venv
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
 .venv/Scripts/python -m pytest -q tests                # ~500 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
-.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 39 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py, 39: labs_multicast.py)
+.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 41 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py, 39: labs_multicast.py, 40-41: labs_sdwan.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
 .venv/Scripts/python tools/build.py                    # PyInstaller build -> release/ (zip; setup.exe via Inno Setup)
 ```
@@ -373,10 +373,76 @@ python -m venv .venv
       `test_gui.py` (SD-WAN/SRv6 panel + lab tour dialog). Docs `docs/*/sdwan.md` (help topic "sdwan") +
       guide sections. 523 tests. (SD-WAN caveat: PBR lives in `route_lookup`, so uRPF's `route_lookup(src)`
       also sees it — fine unless a source address matches an SD-WAN `match` prefix; no lab combines them.)
+22. **0.18.0, SD-WAN / SRv6 Cisco CLI, BFD, SRv6-in-pcap and labs 40-41** (the follow-ups to 0.17.0):
+    - **Native Cisco CLI** for the SRv6 / SD-WAN config that was panel-only in 0.17.0 (flat global commands, no
+      new config sub-mode — they round-trip through `render_running`): `segment-routing srv6 locator <v6/len>`,
+      `segment-routing srv6 policy NAME destination <v6/len>` / `segment-routing srv6 policy NAME segment-list
+      <SID ...>`; `sdwan policy NAME match A.B.C.D/len` / `sdwan policy NAME path NH [transport LABEL | sla loss
+      N latency N | loss N latency N]` (`no ... path NH` / `no sdwan policy NAME`). `show segment-routing srv6`
+      and `show sdwan policy` (`*` marks the active path). All in `cli/cisco.py` (handlers `srv6_*` / `sdwan_*`,
+      tree additions in `config`, render in `render_running`).
+    - **BFD** (`devices/router.py`): `router.bfd` = next-hop IP str -> {min_tx, min_rx, multiplier}, round-trips
+      in `to_config`/`apply_config`, reset in `reset_protocols`. `Router._bfd_up(ip)` is computed liveness: our
+      on-link port up AND the neighbour interface that owns `ip` is up in the topology — so it catches a
+      **far-end** failure reached through an intermediate switch, which plain link state misses. SD-WAN
+      `_sdwan_resolve` withdraws a path whose nexthop has a down BFD session. FHRP object tracking: `FhrpGroup.track`
+      = (BFD neighbour IP, decrement); `Fhrp.eff_priority` subtracts the decrement when the session is down, so
+      the active router steps down (HSRP/VRRP failover). CLI: global `bfd neighbor <ip> [interval T min_rx R
+      multiplier M]`, interface `standby|vrrp <g> track bfd <ip> [decrement N]`, `show bfd neighbors`. Computed,
+      not signalled (no BFD control packets). GUI: a **BFD** column in the SD-WAN panel table (checkbox per path
+      toggles a session; ▲/▼ show neighbour state).
+    - **SRv6 SRH written to .pcap** (`core/pcap.py` `ipv6_bytes`): when an `IPv6Packet` carries an `srh`, a real
+      Routing Extension Header (next header 43, routing type 4, RFC 8754 — segment list reversed so SL[0] is the
+      final destination) is inserted before the upper layer, so a saved capture decodes the segment list in
+      Wireshark (like the VXLAN pcap in 0.14.0). The analyzer already showed the SRH as a layer (0.17.0).
+    - **New lab checks** `srv6 <ingress> <dst6>` (reachable AND actually steered: `srv6_stats["steered"] > 0`)
+      and `sdwan <router> <dst> <primary_nh>` (primary preferred when healthy AND fails over to a backup when the
+      primary breaches its SLA — tested non-destructively by briefly raising the primary's loss and restoring it)
+      in `core/lab.py` (`_srv6`, `_sdwan`; added to `CHECK_TYPES` / `NEED`). Labs **40-srv6** and **41-sdwan**
+      (`tools/labs_sdwan.py`, wired into `make_labs.py`); 41 labs total.
+    - Tests: `tests/test_sdwan.py` (CLI round-trips, BFD far-end failover, FHRP BFD tracking, BFD/track
+      persistence, SRH-in-pcap), `test_lab.py::test_sdwan_check_verifies_preference_and_failover`, `test_gui.py`
+      (BFD toggle). Docs `docs/*/sdwan.md` gained CLI + BFD + SRv6-pcap sections.
+23. **0.19.0, SD-WAN / SRv6 / BFD native CLI on the other four vendors** (the follow-up to 0.18.0, which was
+    Cisco-only): Huawei VRP, Juniper Junos, Extreme EXOS and MikroTik RouterOS each got a native dialect for the
+    same vendor-neutral device state (`srv6_locator`/`srv6_policies`, `sdwan`, `bfd`, `FhrpGroup.track`).
+    - Shared state setters moved to `cli/base.py` (`srv6_locator_set`, `srv6_policy_dest_set`,
+      `srv6_policy_seglist_set`, `srv6_policy_del`, `bfd_neighbor_set`, `sdwan_pol`, `sdwan_match_set`,
+      `sdwan_path_set`, `sdwan_policy_del`, `srv6_show_lines`, `sdwan_show_rows`); the four new dialects wrap
+      them, so behaviour and persistence are identical (Cisco keeps its own tested handlers). Nothing in the
+      core/engine/persistence changed — 0.18.0 already round-tripped `srv6`/`sdwan`/`bfd` through
+      `to_config`/`apply_config`, so the whole feature is CLI parse + native render + show commands.
+    - **Huawei** (`system-view`, flat): `segment-routing ipv6 locator|policy …`, `sdwan policy … match|path …`,
+      `bfd session peer-ip … min-tx-interval … min-rx-interval … detect-multiplier …`; `display
+      segment-routing ipv6 | sdwan policy | bfd session all`; interface `vrrp vrid N track bfd peer-ip <ip>
+      reduced <n>`. Rendered in `render_current` via `_vrp_overlay_lines` / shared `_overlay_sdwan_lines`.
+    - **Juniper** (candidate config, handlers edit `self.candidate` dict then `commit` → `apply_config`):
+      `set protocols srv6 locator|policy …`, `set protocols sdwan policy … match|path … [transport|sla|metric]`,
+      `set protocols bfd neighbor <ip> minimum-interval T multiplier M` (+ `delete` forms); `show srv6 | sdwan
+      policy | bfd session`; VRRP `vrrp-group N track bfd-liveness <ip> priority-cost <n>` (parsed in
+      `cfg_vrrp`). Rendered as a curly `protocols { srv6/sdwan/bfd { … } }` block merged into the existing
+      protocols block (`_junos_overlay_block`, same insert-or-create logic as isis).
+    - **Extreme EXOS** (flat): `configure srv6 locator|policy …`, `configure sdwan policy … match|path …`,
+      `configure bfd neighbor <ip> interval T min-rx R multiplier M`; `delete srv6|sdwan|bfd …`, `unconfigure
+      srv6 locator`; `show srv6 | sdwan | bfd`; `configure vrrp vlan V vrid N track-bfd <ip> reduce-priority
+      <n>`. Rendered in `show_config` via `_exos_overlay_lines`.
+    - **MikroTik** (menu paths): `/routing srv6 set locator=`, `/routing srv6 policy add name= dst= sids=`,
+      `/routing sdwan policy add name= match=`, `/routing sdwan path add policy= nexthop= transport= sla-loss=
+      sla-latency=`, `/routing bfd session add peer-address= …`; each with `print`/`remove`; `/interface vrrp
+      set <name> track-bfd= track-cost=`. Rendered in `export` via `_export_overlay`.
+    - Tests `tests/test_sdwan_vendors.py` (parametrized over the four vendors: CLI configures state, persistence
+      round-trips, native show/export shows it; + VRRP BFD-tracking parse & persist). `tools/gen_docs.py`
+      regenerated the vendor command tables; `docs/*/sdwan.md` gained a "Native CLI on every vendor" section.
+      540 tests.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.
 - L3VPN and RSVP-TE only in the Cisco CLI; RSVP signalling is computed, not sent as packets.
+- SD-WAN, SRv6 and BFD have a native CLI dialect on **every** router/switch vendor (Cisco 0.18.0; Huawei,
+  Juniper, Extreme, MikroTik 0.19.0) plus the `gui/sdwan_panel.py` panel. SRv6 is computed, not signalled
+  (no IS-IS/BGP SID advertisement, TI-LFA, flavors or uSID); SD-WAN path selection is PBR in `route_lookup`;
+  BFD liveness is computed from topology interface state, not exchanged as control packets. VRRP BFD-object
+  tracking is on every vendor too (`FhrpGroup.track`); HSRP stays Cisco-only (a Cisco technology).
 - STP is computed centrally (no max-age timers).
 - Collaboration shares the project, not the running simulation (each peer simulates locally; last writer
   wins on concurrent edits of one device).

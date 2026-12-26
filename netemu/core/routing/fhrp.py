@@ -56,6 +56,7 @@ class FhrpGroup:
     priority: int = 100
     preempt: bool | None = None          # None: protocol default (HSRP off, VRRP on)
     disabled: bool = False               # EXOS: created but not yet "enable vrrp"
+    track: tuple | None = None           # (BFD neighbor IP str, priority decrement) or None
     state: str = "init"
     since: float = 0.0
     peers: dict = field(default_factory=dict)      # ip -> (priority, state, last_seen)
@@ -74,14 +75,19 @@ class FhrpGroup:
         return "standby" if self.proto == "hsrp" else "backup"
 
     def to_dict(self) -> dict:
-        return {"port": self.port, "proto": self.proto, "group": self.group,
-                "vip": str(self.vip) if self.vip else None, "priority": self.priority, "preempt": self.preempt,
-                "disabled": self.disabled}
+        d = {"port": self.port, "proto": self.proto, "group": self.group,
+             "vip": str(self.vip) if self.vip else None, "priority": self.priority, "preempt": self.preempt,
+             "disabled": self.disabled}
+        if self.track is not None:
+            d["track"] = {"ip": self.track[0], "decrement": self.track[1]}
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "FhrpGroup":
+        tr = d.get("track")
         return cls(d["port"], d["proto"], int(d["group"]), IPv4Address(d["vip"]) if d.get("vip") else None,
-                   int(d.get("priority", 100)), d.get("preempt"), bool(d.get("disabled", False)))
+                   int(d.get("priority", 100)), d.get("preempt"), bool(d.get("disabled", False)),
+                   track=(str(tr["ip"]), int(tr.get("decrement", 10))) if tr else None)
 
 
 class Fhrp:
@@ -123,7 +129,13 @@ class Fhrp:
         p = self.dev.ports.get(g.port)
         if g.proto == "vrrp" and p is not None and p.ip is not None and g.vip == p.ip.ip:
             return 255                          # VRRP address owner
-        return g.priority
+        pr = g.priority
+        if g.track is not None:                 # BFD object tracking: step down when the session is down
+            ip, dec = g.track
+            bfd = getattr(self.dev, "bfd", None) or {}
+            if bfd.get(ip) is not None and not self.dev._bfd_up(ip):
+                pr = max(0, pr - int(dec))
+        return pr
 
     def tick(self, send: bool = False) -> None:
         now = self.dev.engine.now

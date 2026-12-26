@@ -392,6 +392,11 @@ commit and-quit
 | `show ospf3 neighbor` | Show neighbor status |
 | `show ospf3 database` | Show the OSPFv3 link-state database |
 | `show ripng neighbor` | Show neighbor status |
+| `show srv6` | Show SRv6 locator, policies and counters |
+| `show sdwan` | Show SD-WAN policy-based path selection |
+| `show sdwan policy` | Policies |
+| `show bfd` | Show BFD sessions |
+| `show bfd session` | Sessions |
 | `show isis adjacency` | Show IS-IS adjacencies |
 | `show isis database` | Show IS-IS link-state database |
 | `show ntp associations` | Show NTP peers |
@@ -465,6 +470,14 @@ commit and-quit
 | `delete protocols isis` | IS-IS configuration |
 | `delete protocols ospf3` | OSPFv3 configuration |
 | `delete protocols ripng` | RIPng configuration |
+| `delete protocols srv6` | Segment Routing over IPv6 (SRv6) |
+| `delete protocols srv6 locator` | SRv6 locator prefix (this node's SID block) |
+| `delete protocols srv6 policy <name>` | Policy name |
+| `delete protocols sdwan` | SD-WAN policy-based path selection |
+| `delete protocols sdwan policy <name>` | Policy name |
+| `delete protocols sdwan policy <name> path A.B.C.D` | Next-hop IP |
+| `delete protocols bfd` | Bidirectional Forwarding Detection |
+| `delete protocols bfd neighbor A.B.C.D` | Neighbor IP |
 | `delete routing-options rib inet6.0 static route X:X:X:X::X/<0-128>` | Destination prefix |
 | `delete routing-options static` | Static routing information |
 | `delete routing-options static route <destination>` | Destination prefix |
@@ -543,6 +556,16 @@ commit and-quit
 | `set protocols isis interface <name> [passive] / interface <name> level 2 metric N / level 1 disable` | IS-IS statement |
 | `set protocols ospf3 area <area_id> interface <interface_name>` | Interface name |
 | `set protocols ripng group <group_name> neighbor <interface_name>` | Interface name |
+| `set protocols srv6 locator X:X:X:X::X/<0-128>` | X:X::X/len |
+| `set protocols srv6 policy <name> destination X:X:X:X::X/<0-128>` | X:X::X/len |
+| `set protocols srv6 policy <name> segment-list LINE` | SID [SID ...] |
+| `set protocols sdwan policy <name> match A.B.C.D/LEN` | A.B.C.D/len |
+| `set protocols sdwan policy <name> path A.B.C.D` | Next-hop IP |
+| `set protocols sdwan policy <name> path A.B.C.D transport <label>` | Label |
+| `set protocols sdwan policy <name> path A.B.C.D sla loss <0-100> latency <0-100000>` | ms |
+| `set protocols sdwan policy <name> path A.B.C.D metric loss <0-100> latency <0-100000>` | ms |
+| `set protocols bfd neighbor A.B.C.D` | Neighbor IP |
+| `set protocols bfd neighbor A.B.C.D minimum-interval <50-9999> multiplier <3-50>` | count |
 | `set routing-options rib inet6.0 static route X:X:X:X::X/<0-128> next-hop X:X:X:X::X` | Next hop |
 | `set routing-options static route <destination> discard` | Drop packets to destination; send no ICMP unreachables |
 | `set routing-options static route <destination> next-hop <next-hop>` | Next hop to destination |
@@ -627,6 +650,11 @@ commit and-quit
 | `show ospf3 neighbor` | Show neighbor status |
 | `show ospf3 database` | Show the OSPFv3 link-state database |
 | `show ripng neighbor` | Show neighbor status |
+| `show srv6` | Show SRv6 locator, policies and counters |
+| `show sdwan` | Show SD-WAN policy-based path selection |
+| `show sdwan policy` | Policies |
+| `show bfd` | Show BFD sessions |
+| `show bfd session` | Sessions |
 | `show ntp associations` | Show NTP peers |
 | `show ntp status` | Show NTP status |
 | `show log messages` | System messages |
@@ -692,6 +720,14 @@ commit and-quit
 | `delete protocols ospf export <policy-name>` | Policy name |
 | `delete protocols ospf3` | OSPFv3 configuration |
 | `delete protocols ripng` | RIPng configuration |
+| `delete protocols srv6` | Segment Routing over IPv6 (SRv6) |
+| `delete protocols srv6 locator` | SRv6 locator prefix (this node's SID block) |
+| `delete protocols srv6 policy <name>` | Policy name |
+| `delete protocols sdwan` | SD-WAN policy-based path selection |
+| `delete protocols sdwan policy <name>` | Policy name |
+| `delete protocols sdwan policy <name> path A.B.C.D` | Next-hop IP |
+| `delete protocols bfd` | Bidirectional Forwarding Detection |
+| `delete protocols bfd neighbor A.B.C.D` | Neighbor IP |
 | `delete routing-options rib inet6.0 static route X:X:X:X::X/<0-128>` | Destination prefix |
 | `delete routing-options static` | Static routing information |
 | `delete routing-options static route <destination>` | Destination prefix |
@@ -763,6 +799,16 @@ commit and-quit
 | `set protocols ospf export <policy-name>` | Policy name |
 | `set protocols ospf3 area <area_id> interface <interface_name>` | Interface name |
 | `set protocols ripng group <group_name> neighbor <interface_name>` | Interface name |
+| `set protocols srv6 locator X:X:X:X::X/<0-128>` | X:X::X/len |
+| `set protocols srv6 policy <name> destination X:X:X:X::X/<0-128>` | X:X::X/len |
+| `set protocols srv6 policy <name> segment-list LINE` | SID [SID ...] |
+| `set protocols sdwan policy <name> match A.B.C.D/LEN` | A.B.C.D/len |
+| `set protocols sdwan policy <name> path A.B.C.D` | Next-hop IP |
+| `set protocols sdwan policy <name> path A.B.C.D transport <label>` | Label |
+| `set protocols sdwan policy <name> path A.B.C.D sla loss <0-100> latency <0-100000>` | ms |
+| `set protocols sdwan policy <name> path A.B.C.D metric loss <0-100> latency <0-100000>` | ms |
+| `set protocols bfd neighbor A.B.C.D` | Neighbor IP |
+| `set protocols bfd neighbor A.B.C.D minimum-interval <50-9999> multiplier <3-50>` | count |
 | `set routing-options rib inet6.0 static route X:X:X:X::X/<0-128> next-hop X:X:X:X::X` | Next hop |
 | `set routing-options static route <destination> discard` | Drop packets to destination; send no ICMP unreachables |
 | `set routing-options static route <destination> next-hop <next-hop>` | Next hop to destination |

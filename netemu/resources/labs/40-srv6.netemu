@@ -1,0 +1,267 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "61ac5c0bb515",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 180,
+   "y": 200,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "ipv6": [
+       "2001:db8:12::1/64"
+      ],
+      "ipv6_enabled": true
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "Loopback0": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "loopback": true,
+      "short": "Lo0",
+      "ipv6": [
+       "2001:db8:aaaa::1/128"
+      ],
+      "ipv6_enabled": true
+     }
+    },
+    "static_routes": [],
+    "static_routes6": [
+     {
+      "network": "2001:db8:aaaa::2/128",
+      "next_hop": "2001:db8:12::2",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "2001:db8:aaaa::3/128",
+      "next_hop": "2001:db8:12::2",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "2001:db8:23::/64",
+      "next_hop": "2001:db8:12::2",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "2001:db8:dead::/64",
+      "next_hop": "2001:db8:12::2",
+      "interface": null,
+      "distance": 1
+     }
+    ],
+    "ipv6_routing": true
+   },
+   "startup": null
+  },
+  {
+   "id": "96a9ea7efbdb",
+   "model": "cisco-2911",
+   "name": "R2",
+   "x": 400,
+   "y": 200,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "ipv6": [
+       "2001:db8:12::2/64"
+      ],
+      "ipv6_enabled": true
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "ipv6": [
+       "2001:db8:23::2/64"
+      ],
+      "ipv6_enabled": true
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "Loopback0": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "loopback": true,
+      "short": "Lo0",
+      "ipv6": [
+       "2001:db8:aaaa::2/128"
+      ],
+      "ipv6_enabled": true
+     }
+    },
+    "static_routes": [],
+    "static_routes6": [
+     {
+      "network": "2001:db8:aaaa::3/128",
+      "next_hop": "2001:db8:23::3",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "2001:db8:dead::/64",
+      "next_hop": "2001:db8:23::3",
+      "interface": null,
+      "distance": 1
+     }
+    ],
+    "ipv6_routing": true
+   },
+   "startup": null
+  },
+  {
+   "id": "470797be0360",
+   "model": "cisco-2911",
+   "name": "R3",
+   "x": 620,
+   "y": 200,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "ipv6": [
+       "2001:db8:23::3/64"
+      ],
+      "ipv6_enabled": true
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "Loopback0": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "loopback": true,
+      "short": "Lo0",
+      "ipv6": [
+       "2001:db8:aaaa::3/128"
+      ],
+      "ipv6_enabled": true
+     },
+     "Loopback1": {
+      "admin_up": true,
+      "ip": null,
+      "description": "",
+      "loopback": true,
+      "short": "Lo1",
+      "ipv6": [
+       "2001:db8:dead::9/128"
+      ],
+      "ipv6_enabled": true
+     }
+    },
+    "static_routes": [],
+    "static_routes6": [
+     {
+      "network": "2001:db8:aaaa::1/128",
+      "next_hop": "2001:db8:23::2",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "2001:db8:aaaa::2/128",
+      "next_hop": "2001:db8:23::2",
+      "interface": null,
+      "distance": 1
+     },
+     {
+      "network": "2001:db8:12::/64",
+      "next_hop": "2001:db8:23::2",
+      "interface": null,
+      "distance": 1
+     }
+    ],
+    "ipv6_routing": true
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "61ac5c0bb515",
+    "GigabitEthernet0/0"
+   ],
+   "b": [
+    "96a9ea7efbdb",
+    "GigabitEthernet0/0"
+   ]
+  },
+  {
+   "a": [
+    "96a9ea7efbdb",
+    "GigabitEthernet0/1"
+   ],
+   "b": [
+    "470797be0360",
+    "GigabitEthernet0/0"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "SRv6: маршрутизация по сегментам",
+  "text": "**SRv6 (Segment Routing over IPv6).** Три маршрутизатора соединены в линию: R1 — R2 — R3. Дата-центр за R3 имеет адрес `2001:db8:dead::9`. Обычная IPv6-маршрутизация уже работает — пинг до дата-центра проходит напрямую. Нужно заставить трафик к дата-центру идти по явному списку сегментов: сначала через R2, затем через R3.\n\nУ каждого маршрутизатора есть End-SID (loopback в блоке `2001:db8:aaaa::/48`): R2 — `2001:db8:aaaa::2`, R3 — `2001:db8:aaaa::3`.\n\n1. Откройте **«Инструменты → SD-WAN и SRv6»** (`Ctrl+Shift+G`) и посмотрите раздел SRv6. Политик пока нет.\n2. На **R1** задайте локатор и политику SRv6, которая направляет префикс `2001:db8:dead::/64` через список сегментов `2001:db8:aaaa::2` → `2001:db8:aaaa::3`. В CLI: `segment-routing srv6 locator 2001:db8:aaaa::1/128`, затем `segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64` и `segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3`.\n3. Выполните пинг с R1 на `2001:db8:dead::9` и проверьте счётчики: R1 должен «направить» (steer) пакеты, R2 — отработать End, R3 — извлечь (`show segment-routing srv6`).\n\nЧем SRv6-инкапсуляция отличается от обычной маршрутизации, если пакет и так доходил до дата-центра?",
+  "checks": [
+   "srv6 R1 2001:db8:dead::9 | R1 направляет трафик к дата-центру через список сегментов SRv6"
+  ],
+  "translations": {
+   "en": {
+    "title": "SRv6: segment routing",
+    "text": "**SRv6 (Segment Routing over IPv6).** Three routers form a line: R1 -- R2 -- R3. The data centre behind R3 is `2001:db8:dead::9`. Plain IPv6 routing already works -- a ping to the data centre succeeds directly. The task is to force traffic to the data centre through an explicit segment list: first via R2, then via R3.\n\nEvery router has an End SID (a loopback in the `2001:db8:aaaa::/48` block): R2 is `2001:db8:aaaa::2`, R3 is `2001:db8:aaaa::3`.\n\n1. Open **Tools -> SD-WAN and SRv6** (`Ctrl+Shift+G`) and look at the SRv6 section. There are no policies yet.\n2. On **R1** set a locator and an SRv6 policy that steers the prefix `2001:db8:dead::/64` through the segment list `2001:db8:aaaa::2` -> `2001:db8:aaaa::3`. In the CLI: `segment-routing srv6 locator 2001:db8:aaaa::1/128`, then `segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64` and `segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3`.\n3. Ping `2001:db8:dead::9` from R1 and check the counters: R1 should steer the packets, R2 should run the End behavior, R3 should decapsulate (`show segment-routing srv6`).\n\nHow does SRv6 encapsulation differ from ordinary routing when the packet already reached the data centre?",
+    "checks": [
+     "R1 steers data-centre traffic through the SRv6 segment list"
+    ]
+   }
+  },
+  "solution": "Политика SRv6 на R1 заворачивает трафик к 2001:db8:dead::/64 в список сегментов aaaa::2 → aaaa::3, поэтому он проходит через заданные точки, а не кратчайшим путём.",
+  "script": {
+   "R1": "enable\nconfigure terminal\nsegment-routing srv6 locator 2001:db8:aaaa::1/128\nsegment-routing srv6 policy TO_DC destination 2001:db8:dead::/64\nsegment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3\nend"
+  }
+ }
+}

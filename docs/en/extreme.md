@@ -180,8 +180,21 @@ Check: `show ntp`, `show log`.
 | `configure trusted-ports <port_list> trust-for dhcp-server` | DHCP server |
 | `configure vrrp vlan <vlan_name> vrid <vrid> priority <priority>` | Priority |
 | `configure vrrp vlan <vlan_name> vrid <vrid> add A.B.C.D` | Virtual IP |
+| `configure vrrp vlan <vlan_name> vrid <vrid> track-bfd A.B.C.D` | BFD neighbor IP |
+| `configure vrrp vlan <vlan_name> vrid <vrid> track-bfd A.B.C.D reduce-priority <decrement>` | Decrement |
 | `configure vrrp vlan <vlan_name> vrid <vrid> preempt` | Preempt |
 | `configure vrrp vlan <vlan_name> vrid <vrid> dont-preempt` | Do not preempt |
+| `configure srv6 locator X:X:X:X::X/<0-128>` | X:X::X/len |
+| `configure srv6 policy <name> destination X:X:X:X::X/<0-128>` | X:X::X/len |
+| `configure srv6 policy <name> segment-list LINE` | SID [SID ...] |
+| `configure sdwan policy <name> match A.B.C.D/LEN` | A.B.C.D/len |
+| `configure sdwan policy <name> delete-path A.B.C.D` | Next-hop IP |
+| `configure sdwan policy <name> path A.B.C.D` | Next-hop IP |
+| `configure sdwan policy <name> path A.B.C.D transport <label>` | Label |
+| `configure sdwan policy <name> path A.B.C.D sla loss <0-100> latency <0-100000>` | ms |
+| `configure sdwan policy <name> path A.B.C.D loss <0-100> latency <0-100000>` | ms |
+| `configure bfd neighbor A.B.C.D` | Neighbor IP |
+| `configure bfd neighbor A.B.C.D interval <50-9999> min-rx <50-9999> multiplier <3-50>` | count |
 | `configure snmp sysName <name>` | System name |
 | `configure snmp add community readonly <community>` | Read-only |
 | `configure snmp add community readwrite <community>` | Read-write |
@@ -204,6 +217,9 @@ Check: `show ntp`, `show log`.
 | `create vlan <vlan_name>` | VLAN name |
 | `create vlan <vlan_name> tag <tag>` | VLAN tag |
 | `delete account <name>` | Account name |
+| `delete srv6 policy <name>` | Policy name |
+| `delete sdwan policy <name>` | Policy name |
+| `delete bfd neighbor A.B.C.D` | Neighbor IP |
 | `delete vlan <vlan_name>` | VLAN name |
 | `disable ipforwarding` | IP forwarding (routing between VLANs) |
 | `disable ipforwarding vlan <vlan_name>` | VLAN name |
@@ -265,6 +281,10 @@ Check: `show ntp`, `show log`.
 | `show version` | Software version |
 | `show sharing` | Load sharing groups |
 | `show vrrp` | VRRP status |
+| `show srv6` | SRv6 locator, policies and counters |
+| `show sdwan` | SD-WAN policy-based path selection |
+| `show bfd` | BFD sessions |
+| `show bfd session` | Sessions |
 | `show ospfv3 neighbor` | Neighbors |
 | `show ripng` | RIPng |
 | `show ip-security dhcp-snooping entries` | Binding entries |
@@ -282,5 +302,6 @@ Check: `show ntp`, `show log`.
 | `telnet <host>` | Destination |
 | `traceroute <host>` | Destination |
 | `unconfigure vlan <vlan_name> ipaddress` | Remove the IP address |
+| `unconfigure srv6 locator` | Remove the SRv6 locator |
 | `unconfigure switch all` | All configuration |
 <!-- END GENERATED COMMANDS -->

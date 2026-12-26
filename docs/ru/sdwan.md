@@ -28,8 +28,54 @@ MPLS и широкополосный интернет-туннель. SD-WAN в�
 (его шлюз). Меняйте значения потерь/задержки, чтобы смоделировать деградацию
 канала.
 
-Это выбор пути по политике, вычисляемый на устройстве, как и другие оверлеи
-здесь: без контроллера vManage, проб BFD и плоскости данных IPsec.
+Это же можно настроить из CLI — на маршрутизаторе Cisco:
+
+```
+configure terminal
+sdwan policy DC match 10.9.9.0/24
+sdwan policy DC path 10.0.12.2 transport MPLS
+sdwan policy DC path 10.0.12.2 sla loss 2 latency 150
+sdwan policy DC path 10.0.13.2 transport Internet
+sdwan policy DC path 10.0.13.2 sla loss 2 latency 150
+end
+show sdwan policy
+```
+
+`show sdwan policy` отмечает активный путь знаком `*`. У каждого вендора есть
+свой диалект (см. [Нативный CLI на каждом вендоре](#нативный-cli-на-каждом-вендоре)
+ниже). Это выбор пути по
+политике, вычисляемый на устройстве, как и другие оверлеи здесь: без контроллера
+vManage и плоскости данных IPsec.
+
+## BFD: быстрое обнаружение отказа
+
+Путь переключается при нарушении SLA, но WAN-сосед может и просто пропасть — а
+если промежуточный коммутатор держит локальный порт поднятым, обычное состояние
+канала этого не заметит. **BFD** (Bidirectional Forwarding Detection) следит за
+самим соседом: как только шлюз становится недоступен, его путь сразу исключается,
+даже если локальный интерфейс остаётся поднятым.
+
+Включите BFD для пути флажком в столбце **BFD** таблицы SD-WAN (▲ — сосед
+доступен, ▼ — недоступен) или из CLI (показан Cisco; остальные вендоры — в
+разделе [Нативный CLI на каждом вендоре](#нативный-cli-на-каждом-вендоре)):
+
+```
+configure terminal
+bfd neighbor 10.0.12.2
+end
+show bfd neighbors
+```
+
+HSRP/VRRP может отслеживать BFD-сессию, чтобы активный маршрутизатор уступил при
+отказе вышестоящего канала:
+
+```
+interface gi0/0
+ standby 1 track bfd 203.0.113.1 decrement 30
+```
+
+Доступность BFD здесь вычисляется по состоянию интерфейса соседа, а не
+обменивается управляющими пакетами BFD.
 
 ## SRv6: сегментная маршрутизация по IPv6
 
@@ -51,9 +97,87 @@ loopback — его *End*-SID).
 и пакет маршрутизируется обычным образом. Счётчики показывают, сколько пакетов
 было **направлено** (вход), обработано на **транзите** (точка-ориентир) и
 **извлечено** (последний сегмент). В анализаторе пакетов SRH виден как уровень
-с остатком списка сегментов.
+с остатком списка сегментов, а в сохранённом `.pcap` записывается настоящий
+заголовок Segment Routing, который разбирает Wireshark.
+
+То же самое из CLI — на маршрутизаторе Cisco:
+
+```
+configure terminal
+segment-routing srv6 locator 2001:db8:aaaa::1/128
+segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64
+segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3
+end
+show segment-routing srv6
+```
 
 Список сегментов задаётся вручную, а не сигнализируется: нет анонса SID через
 IS-IS/BGP, TI-LFA, флейворов (PSP/USP/USD) и сжатия uSID.
+
+## Нативный CLI на каждом вендоре
+
+SD-WAN, SRv6 и BFD имеют нативный диалект CLI у каждого вендора
+маршрутизаторов/коммутаторов, а не только у Cisco. Все три функции настраивают
+одну и ту же модель устройства, поэтому проект, собранный на одном вендоре,
+ведёт себя одинаково на другом — отличаются только слова команд.
+
+**Huawei VRP** (`system-view`):
+
+```
+segment-routing ipv6 locator 2001:db8:aaaa::/48
+segment-routing ipv6 policy TO_DC destination 2001:db8:dead::/64
+segment-routing ipv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3
+sdwan policy DC match 10.9.9.0/24
+sdwan policy DC path 10.0.12.2 transport MPLS
+sdwan policy DC path 10.0.12.2 sla loss 2 latency 150
+bfd session peer-ip 10.0.12.2 min-tx-interval 300 min-rx-interval 300 detect-multiplier 3
+```
+
+Просмотр: `display segment-routing ipv6`, `display sdwan policy`,
+`display bfd session all`. Отслеживание в VRRP: `vrrp vrid 1 track bfd peer-ip 10.0.13.2 reduced 30`.
+
+**Juniper Junos** (режим конфигурации, затем `commit`):
+
+```
+set protocols srv6 locator 2001:db8:aaaa::/48
+set protocols srv6 policy TO_DC destination 2001:db8:dead::/64
+set protocols srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3
+set protocols sdwan policy DC match 10.9.9.0/24
+set protocols sdwan policy DC path 10.0.12.2 transport MPLS
+set protocols sdwan policy DC path 10.0.12.2 sla loss 2 latency 150
+set protocols bfd neighbor 10.0.12.2 minimum-interval 300 multiplier 3
+```
+
+Просмотр: `show srv6`, `show sdwan policy`, `show bfd session`. Отслеживание —
+оператор `vrrp-group`: `... vrrp-group 1 track bfd-liveness 10.0.13.2 priority-cost 30`.
+
+**Extreme EXOS** (плоские команды):
+
+```
+configure srv6 locator 2001:db8:aaaa::/48
+configure srv6 policy TO_DC destination 2001:db8:dead::/64
+configure srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3
+configure sdwan policy DC match 10.9.9.0/24
+configure sdwan policy DC path 10.0.12.2 transport MPLS
+configure sdwan policy DC path 10.0.12.2 sla loss 2 latency 150
+configure bfd neighbor 10.0.12.2 interval 300 min-rx 300 multiplier 3
+```
+
+Просмотр: `show srv6`, `show sdwan`, `show bfd`. Отслеживание в VRRP:
+`configure vrrp vlan v12 vrid 1 track-bfd 10.0.13.2 reduce-priority 30`.
+
+**MikroTik RouterOS** (пути меню):
+
+```
+/routing srv6 set locator=2001:db8:aaaa::/48
+/routing srv6 policy add name=TO_DC dst=2001:db8:dead::/64 sids=2001:db8:aaaa::2,2001:db8:aaaa::3
+/routing sdwan policy add name=DC match=10.9.9.0/24
+/routing sdwan path add policy=DC nexthop=10.0.12.2 transport=MPLS sla-loss=2 sla-latency=150
+/routing bfd session add peer-address=10.0.12.2 min-tx-interval=300 min-rx-interval=300 multiplier=3
+```
+
+Просмотр — командой `print` в каждом меню (`/routing srv6 print`,
+`/routing sdwan policy print`, `/routing bfd session print`). Отслеживание в VRRP:
+`/interface vrrp set vr1 track-bfd=10.0.13.2 track-cost=30`.
 
 См. также: [VXLAN](vxlan.md), [multicast](multicast.md).
