@@ -74,3 +74,14 @@ def test_next_step_guides_to_first_failure():
     ok_checks, _ = parse_checks("hostname R1 R1 | named R1")
     done2, n2, _t, _h = next_step(t, Lab("t", "task", ok_checks), "en")
     assert done2 is True and n2 == 0
+
+
+def test_tour_steps_lists_every_objective_with_status():
+    from netemu.core.lab import Lab, tour_steps
+    t, _r1, _r2 = lab_topology()
+    checks, _ = parse_checks("hostname R1 R1 | named R1\nhostname R2 WRONG | named WRONG")
+    steps = tour_steps(t, Lab("t", "task", checks), "en")
+    assert [s["n"] for s in steps] == [1, 2]
+    assert all(s["total"] == 2 for s in steps)
+    assert steps[0]["ok"] is True and steps[1]["ok"] is False
+    assert "WRONG" in steps[1]["text"] and steps[1]["hint"]        # failing step carries a diagnosis

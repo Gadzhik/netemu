@@ -29,6 +29,12 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.17** (SD-WAN, SRv6 and a guided lab tour): **Tools → SD-WAN and SRv6** (`Ctrl+Shift+G`) adds
+  policy-based forwarding per router. **SD-WAN** steers a destination prefix across several WAN uplinks and
+  fails over to the next path when a path's loss or latency breaks its SLA. **SRv6** sends IPv6 traffic
+  through an explicit list of segment IDs (waypoint End SIDs) carried in the packet, shown as a layer in the
+  analyzer. The Lab panel also gains a **Step-by-step tour** that pages through every objective with its live
+  status and hint.
 - **New in 0.16** (guided labs): the Lab panel has a **What next?** button — it points at the first check
   still failing as "Step N of M" with a focused hint, so a learner always knows the single next action, and
   shows a 🎉 message once every check passes.

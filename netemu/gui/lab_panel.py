@@ -56,6 +56,8 @@ class LabPanel(QWidget):
         self.check_btn.clicked.connect(self.run_checks)
         self.next_btn = QPushButton(tr("Что дальше?"))
         self.next_btn.clicked.connect(self.show_next_step)
+        self.tour_btn = QPushButton(tr("Пошаговый тур"))
+        self.tour_btn.clicked.connect(self.open_tour)
         self.report_btn = QPushButton(tr("Сохранить отчёт…"))
         self.report_btn.clicked.connect(lambda _checked=False: self.save_report())   # not clicked(bool) as the name
         self.step = QLabel("")
@@ -71,9 +73,18 @@ class LabPanel(QWidget):
         row = QHBoxLayout()
         row.addWidget(self.check_btn, 1)
         row.addWidget(self.next_btn, 1)
+        row.addWidget(self.tour_btn, 1)
         row.addWidget(self.report_btn)
         lay.addLayout(row)
         self.load()
+
+    def open_tour(self) -> "LabTour | None":
+        lab = self.lab
+        if lab is None:
+            return None
+        dlg = LabTour(self.window, self)
+        dlg.show()
+        return dlg
 
     def show_next_step(self) -> None:
         lab = self.lab
@@ -114,6 +125,7 @@ class LabPanel(QWidget):
             self.progress.setValue(0)
             self.check_btn.setEnabled(False)
             self.next_btn.setEnabled(False)
+            self.tour_btn.setEnabled(False)
             self.report_btn.setEnabled(False)
             self.step.setVisible(False)
             return
@@ -130,6 +142,7 @@ class LabPanel(QWidget):
         self.progress.setValue(0)
         self.check_btn.setEnabled(bool(lab.checks))
         self.next_btn.setEnabled(bool(lab.checks))
+        self.tour_btn.setEnabled(bool(lab.checks))
         self.report_btn.setEnabled(bool(lab.checks))
         self.step.setVisible(False)
 
@@ -290,4 +303,98 @@ class LabEditor(QDialog):
         self.accept()
 
 
-__all__ = ["LabPanel", "LabEditor", "builtin_labs", "Qt"]
+class LabTour(QDialog):
+    """Interactive, step-by-step walkthrough of a lab: one objective at a time.
+
+    Pages through the lab's checks in order, showing each objective's live status
+    (✔ / ✘), the check's own explanation and the top diagnosis when it is not met
+    yet. "Re-check" re-runs the checks; "Next unmet" jumps to the first objective
+    still to do, so the student always knows what to work on next."""
+
+    def __init__(self, window, panel):
+        super().__init__(window)
+        self.window = window
+        self.panel = panel
+        self.idx = 0
+        self.steps: list[dict] = []
+        self.setWindowTitle(tr("Пошаговый тур по заданию"))
+        self.resize(560, 360)
+        lay = QVBoxLayout(self)
+        self.heading = QLabel("")
+        f = self.heading.font()
+        f.setBold(True)
+        f.setPointSizeF(f.pointSizeF() * 1.15)
+        self.heading.setFont(f)
+        self.heading.setWordWrap(True)
+        lay.addWidget(self.heading)
+        self.body = QTextBrowser()
+        lay.addWidget(self.body, 1)
+        nav = QHBoxLayout()
+        self.prev_btn = QPushButton(tr("← Назад"))
+        self.prev_btn.clicked.connect(lambda: self._go(self.idx - 1))
+        self.next_btn = QPushButton(tr("Вперёд →"))
+        self.next_btn.clicked.connect(lambda: self._go(self.idx + 1))
+        self.unmet_btn = QPushButton(tr("К невыполненному"))
+        self.unmet_btn.clicked.connect(self._go_unmet)
+        self.recheck_btn = QPushButton(tr("Перепроверить"))
+        self.recheck_btn.clicked.connect(self.reload)
+        nav.addWidget(self.prev_btn)
+        nav.addWidget(self.next_btn)
+        nav.addWidget(self.unmet_btn)
+        nav.addStretch(1)
+        nav.addWidget(self.recheck_btn)
+        lay.addLayout(nav)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        self.reload()
+
+    def reload(self) -> None:
+        from ..core.lab import tour_steps
+        lab = self.window.topology.lab
+        if lab is None:
+            self.reject()
+            return
+        self.steps = tour_steps(self.window.topology, lab, language())
+        self.panel.run_checks()                      # keep the side panel in sync
+        self.idx = min(self.idx, max(0, len(self.steps) - 1))
+        self._render()
+
+    def _go(self, i: int) -> None:
+        if 0 <= i < len(self.steps):
+            self.idx = i
+            self._render()
+
+    def _go_unmet(self) -> None:
+        nxt = next((i for i, s in enumerate(self.steps) if not s["ok"]), None)
+        if nxt is None:
+            self.heading.setText(tr("🎉 Все проверки пройдены — задание выполнено!"))
+            self.body.setMarkdown("")
+        else:
+            self._go(nxt)
+
+    def _render(self) -> None:
+        if not self.steps:
+            self.heading.setText(tr("В задании нет проверок."))
+            self.body.setMarkdown("")
+            self.prev_btn.setEnabled(False)
+            self.next_btn.setEnabled(False)
+            return
+        s = self.steps[self.idx]
+        mark = PASS if s["ok"] else FAIL
+        done = sum(1 for x in self.steps if x["ok"])
+        self.heading.setText(tr("Шаг {n} из {total}: {what}", n=s["n"], total=s["total"], what=s["text"]))
+        colour = "#2e7d32" if s["ok"] else "#c62828"
+        lines = [f"<p style='color:{colour};font-size:15px'>{mark} "
+                 + (tr("Выполнено") if s["ok"] else tr("Пока не выполнено")) + "</p>"]
+        if s["detail"]:
+            lines.append(f"<p>{s['detail']}</p>")
+        if not s["ok"] and s["hint"]:
+            lines.append(f"<p>💡 {s['hint']}</p>")
+        lines.append(f"<p style='color:#888'>{tr('Выполнено проверок: {d} из {t}', d=done, t=len(self.steps))}</p>")
+        self.body.setHtml("".join(lines))
+        self.prev_btn.setEnabled(self.idx > 0)
+        self.next_btn.setEnabled(self.idx < len(self.steps) - 1)
+
+
+__all__ = ["LabPanel", "LabEditor", "LabTour", "builtin_labs", "Qt"]

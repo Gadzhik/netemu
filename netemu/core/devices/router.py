@@ -77,6 +77,11 @@ class Router(IpStack, Ip6Stack, Device):
         self.mcast_routing6 = False                 # "ipv6 multicast-routing" (PIM6) enabled
         self.mroute: dict = {}                      # group (IPv4Address) -> set of outgoing Ports (oif list)
         self.mroute6: dict = {}                     # IPv6 group -> set of outgoing Ports (PIM6, learned from MLD)
+        self.srv6_locator = None                    # routing.srv6: IPv6Network locator block (or None)
+        self.srv6_policies: dict = {}               # name -> routing.srv6.Srv6Policy (SID-list steering)
+        self.srv6_stats: dict = {}                  # runtime counters (steered / endpoint / decap)
+        self.sdwan: list = []                       # SD-WAN policies: {name, match, paths:[{nexthop,loss,...}]}
+        self._sdwan_active: dict = {}               # policy name -> index of the path currently chosen
         self.acls: dict = {}                        # name -> security.acl.Acl
         self.firewall: list = []                    # RouterOS /ip firewall filter rules (AclRule)
         self.nat = None                             # security.nat.NatEngine
@@ -306,6 +311,11 @@ class Router(IpStack, Ip6Stack, Device):
         self.fhrp.groups.clear()
         self.static_routes6 = []
         self.ipv6_routing = None
+        self.srv6_locator = None
+        self.srv6_policies = {}
+        self.srv6_stats = {}
+        self.sdwan = []
+        self._sdwan_active = {}
         self.disable_ospf()
         self.disable_bgp()
         self.disable_rip()
@@ -815,7 +825,58 @@ class Router(IpStack, Ip6Stack, Device):
         return None
 
     def route_lookup(self, dst: IPv4Address):
+        if self.vrf_ctx is None and self.sdwan:
+            pbr = self._sdwan_resolve(dst)           # SD-WAN policy-based path selection (overrides the FIB)
+            if pbr is not None:
+                return pbr
         return self._resolve(dst)
+
+    def _connected_port_for(self, ip: IPv4Address):
+        """The directly-connected, up interface whose subnet holds *ip* (SD-WAN next hops are on-link)."""
+        for p in self.ports.values():
+            if not p.is_up or getattr(p, "vrf", None) is not None:
+                continue
+            if any(ip in a.network for a in self.port_ifaces(p)):
+                return p
+        return None
+
+    def _sdwan_resolve(self, dst: IPv4Address):
+        """Pick the first SLA-compliant, resolvable path of the longest-matching SD-WAN policy.
+
+        An SD-WAN path is a WAN uplink's on-link next hop with a measured loss / latency and an
+        SLA bound; when the preferred path violates its SLA the next path takes over (brown-out
+        failover).  Returns (exit port, next hop) or None to fall back to normal routing."""
+        best = None
+        for pol in self.sdwan:
+            try:
+                net = IPv4Network(pol.get("match", "0.0.0.0/0"), strict=False)
+            except (ValueError, TypeError):
+                continue
+            if dst in net and (best is None or net.prefixlen > best[0]):
+                best = (net.prefixlen, pol)
+        if best is None:
+            return None
+        pol = best[1]
+        fallback = None
+        for i, p in enumerate(pol.get("paths", [])):
+            try:
+                nh = IPv4Address(str(p["nexthop"]))
+            except (ValueError, KeyError):
+                continue
+            port = self._connected_port_for(nh)
+            if port is None:
+                continue
+            if fallback is None:
+                fallback = (port, nh, i)
+            if float(p.get("loss", 0)) <= float(p.get("sla_loss", 100.0)) and \
+                    float(p.get("latency", 0)) <= float(p.get("sla_latency", 1e9)):
+                self._sdwan_active[pol["name"]] = i
+                return port, nh
+        if fallback is not None:
+            self._sdwan_active[pol["name"]] = fallback[2]   # no SLA-compliant path: use the first reachable one
+            return fallback[0], fallback[1]
+        self._sdwan_active.pop(pol.get("name"), None)
+        return None
 
     def routing_table(self) -> list[Route]:
         """Active routes (what `show ip route` prints), sorted by network."""
@@ -914,6 +975,12 @@ class Router(IpStack, Ip6Stack, Device):
             cfg["mcast_routing"] = True
         if self.mcast_routing6:
             cfg["mcast_routing6"] = True
+        if self.srv6_locator is not None or self.srv6_policies:
+            cfg["srv6"] = {"locator": str(self.srv6_locator) if self.srv6_locator is not None else None,
+                           "policies": [p.to_dict() for p in self.srv6_policies.values()]}
+        if self.sdwan:
+            import copy as _copy
+            cfg["sdwan"] = _copy.deepcopy(self.sdwan)
         if self.policies:
             cfg["policies"] = {k: dict(v) for k, v in self.policies.items()}
         if self.acls:
@@ -959,6 +1026,20 @@ class Router(IpStack, Ip6Stack, Device):
         self.global_router_id = cfg.get("router_id")
         self.mcast_routing = bool(cfg.get("mcast_routing", False))
         self.mcast_routing6 = bool(cfg.get("mcast_routing6", False))
+        from ..routing.srv6 import Srv6Policy
+        from ipaddress import IPv6Network as _IPv6Network
+        s6 = cfg.get("srv6") or {}
+        self.srv6_locator = _IPv6Network(s6["locator"]) if s6.get("locator") else None
+        self.srv6_policies = {d["name"]: Srv6Policy.from_dict(d) for d in s6.get("policies", [])}
+        self.srv6_stats = {}
+        self.sdwan = [{"name": str(p.get("name", "")), "match": str(p.get("match", "0.0.0.0/0")),
+                       "paths": [{"nexthop": str(q.get("nexthop", "")), "label": str(q.get("label", "")),
+                                  "loss": float(q.get("loss", 0.0)), "latency": float(q.get("latency", 0.0)),
+                                  "sla_loss": float(q.get("sla_loss", 100.0)),
+                                  "sla_latency": float(q.get("sla_latency", 1e9))}
+                                 for q in p.get("paths", [])]}
+                      for p in cfg.get("sdwan", [])]
+        self._sdwan_active = {}
         self.policies = {k: dict(v) for k, v in cfg.get("policies", {}).items()}
         from ..security.acl import Acl, AclRule
         from ..security.nat import NatConfig

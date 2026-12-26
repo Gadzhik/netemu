@@ -443,7 +443,7 @@ def test_help_window_shows_guide_and_vendor_pages(qtbot, win, monkeypatch):
     win.act_help.trigger()
     h = win._help
     assert h.isVisible() and "NetEmu" in h.text()
-    assert h.topics.count() == 15
+    assert h.topics.count() == 16
     h.show_topic("mikrotik")
     assert "/ip route add" in h.text() and "/interface disable" in h.text()
     from PySide6.QtCore import QUrl
@@ -1250,3 +1250,43 @@ def test_qos_panel_shows_classes_and_counters(win):
     panel._refresh_table()
     matched = [int(panel.table.item(row, 4).text()) for row in range(panel.table.rowCount())]
     assert sum(matched) > 0                            # traffic was classified
+
+
+def test_sdwan_panel_adds_policies_and_marks_active_path(win):
+    from PySide6.QtCore import QPointF
+    r = win.view.add_device("cisco-2911", QPointF(0, 0))
+    panel = win.show_sdwan()
+    panel.refresh()
+    panel.dev.setCurrentText(r.name)
+    # SD-WAN: add a policy and a path through the panel's controls
+    panel.pol_name.setText("DC")
+    panel.pol_match.setText("10.9.9.0/24")
+    panel._add_policy()
+    panel.path_pol.setCurrentText("DC")
+    panel.path_nh.setText("203.0.113.2")
+    panel._add_path()
+    assert len(r.sdwan) == 1 and r.sdwan[0]["paths"][0]["nexthop"] == "203.0.113.2"
+    assert panel.sdwan_table.rowCount() == 1
+    # SRv6: set a locator and add a policy
+    panel.locator.setText("2001:db8:a::/48")
+    panel._set_locator()
+    panel.s6_name.setText("TO_DC")
+    panel.s6_dst.setText("2001:db8:dead::/64")
+    panel.s6_sids.setText("2001:db8:a::2, 2001:db8:a::3")
+    panel._add_srv6()
+    assert "TO_DC" in r.srv6_policies and len(r.srv6_policies["TO_DC"].sids) == 2
+    assert panel.srv6_table.rowCount() == 1
+    assert str(r.srv6_locator) == "2001:db8:a::/48"
+
+
+def test_lab_tour_dialog_pages_through_objectives(win):
+    from test_lab import lab_topology
+    t, r1, r2 = lab_topology()
+    win.topology.lab = t.lab
+    win.lab_panel.load()
+    dlg = win.lab_panel.open_tour()
+    assert dlg is not None and dlg.steps
+    assert "Step" in dlg.heading.text() or "Шаг" in dlg.heading.text()
+    dlg._go_unmet()                                    # jump to the first unmet objective
+    assert dlg.heading.text()
+    dlg.reject()

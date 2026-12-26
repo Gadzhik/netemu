@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.16.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.17.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -334,7 +334,7 @@ python -m venv .venv
     `docs/*/guide.md`. **SD-WAN / SRv6 from the same list item were deliberately NOT built**: each is a full
     new L3 technology (SRv6 would touch the hot IPv6 forwarding path; SD-WAN is policy-based path selection)
     on a par with the VXLAN effort, and they were "could add later" ideas — deferred to keep the suite green
-    rather than ship a fragile or UI-less half-feature. Good next step if revisited.
+    rather than ship a fragile or UI-less half-feature. (Both built in 0.17.0 — see item 21.)
 20. **0.16.0, pedagogy — "what next" guided hints in labs**: `core.lab.next_step(topology, lab, lang)`
     (no Qt) returns `(done, step_number, step_text, hint)` — the first failing check framed as a single
     step, with the top `diagnose.hints_for` hint; `done` when all pass. The lab panel got a **"Что дальше?"
@@ -344,7 +344,35 @@ python -m venv .venv
     kwarg clash). Tests: `test_lab.py::test_next_step_guides_to_first_failure`,
     `test_gui.py::test_lab_panel_what_next_button`. Docs: a "What next?" note in `docs/*/guide.md`.
     (Interactive click-through walkthroughs beyond this step-hint were not added — the step guide covers the
-    "what next" intent; a full scripted tour could follow later.)
+    "what next" intent; a full scripted tour could follow later.)  (Added in 0.17.0 — see item 21.)
+21. **0.17.0, SD-WAN + SRv6 and the interactive lab tour** (the items deferred from 0.15.0 / 0.16.0):
+    - **SRv6** (`core/routing/srv6.py`): `IPv6Packet` gained an optional `srh` field (`Srh(remaining, final)`
+      segment list). Router gets `srv6_locator` + `srv6_policies` (name -> `Srv6Policy(name, dst prefix,
+      [SID,...])`) + `srv6_stats`. `stack/ipv6.send_ip6` calls `srv6.steer` at the ingress (wrap a packet
+      whose dst matches a policy: dst := first SID, attach SRH); `handle_ip6_frame` runs `srv6.on_endpoint`
+      when a forwarding router owns the active SID (End behavior: advance to the next SID, hlim-1; the last
+      segment restores `final` and routes natively). The forward rebuild now carries `pkt.srh`. The analyzer
+      shows the SRH via `IPv6Packet.layer_lines`. Computed, not signalled — no IS-IS/BGP SID advertisement,
+      TI-LFA, flavors or uSID.
+    - **SD-WAN** (`devices/router.py`): `sdwan` = list of policies `{name, match (prefix), paths:[{nexthop,
+      label, loss, latency, sla_loss, sla_latency}]}`. `route_lookup` consults `_sdwan_resolve` first (PBR
+      overriding the FIB): the longest-matching policy's first SLA-compliant, on-link-reachable path wins,
+      else the first reachable path (brown-out); `_sdwan_active` records the chosen index for the panel.
+      Reuses the normal ARP/send path. Both round-trip in `to_config`/`apply_config` and reset in
+      `reset_protocols`.
+    - GUI `gui/sdwan_panel.py` (Tools -> SD-WAN and SRv6, **Ctrl+Shift+G** — Ctrl+Shift+W is the analyzer).
+      One router-selected panel, two sections: SD-WAN (policies + paths, editable loss/latency spin boxes to
+      demo failover, `★` on the active path) and SRv6 (locator, policies with SID lists, live counters).
+      Vendor neutral like the VXLAN panel; no SRv6/SD-WAN CLI dialect yet (the panel is the config surface,
+      as VXLAN started in 0.10.0).
+    - **Interactive lab tour** (`core.lab.tour_steps` -> `[{n,total,text,ok,detail,hint}]`;
+      `gui/lab_panel.LabTour` dialog + "Пошаговый тур"/"Step-by-step tour" button). Pages through every check
+      in order with live ✔/✘, detail and hint; "To the next unmet" jumps to the first failing objective and
+      "Re-check" re-evaluates. This is the scripted walkthrough left open at the end of 0.16.0.
+    - Tests `tests/test_sdwan.py`, `test_lab.py::test_tour_steps_lists_every_objective_with_status`,
+      `test_gui.py` (SD-WAN/SRv6 panel + lab tour dialog). Docs `docs/*/sdwan.md` (help topic "sdwan") +
+      guide sections. 523 tests. (SD-WAN caveat: PBR lives in `route_lookup`, so uRPF's `route_lookup(src)`
+      also sees it — fine unless a source address matches an SD-WAN `match` prefix; no lab combines them.)
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.

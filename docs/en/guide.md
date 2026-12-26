@@ -18,6 +18,7 @@ Help topics:
 - [Observability and diagnostics](observability.md)
 - [Multicast: IGMP, snooping and PIM](multicast.md)
 - [VXLAN: an L2 overlay over L3](vxlan.md)
+- [SD-WAN and SRv6](sdwan.md)
 
 ## Quick start
 
@@ -128,7 +129,7 @@ The **Wireless** tab of the palette has the **Access Point** and the laptops **L
 
 A project file can contain a lab: a task and its checks. When such a file is opened the **Lab** panel appears on the right. **Check** (or `F6`) tests the network as it is now: every check gets ✔ or ✘ and the total is shown below. Hover over a line for the detail, for example "0/3 replies". A failing check also shows a 💡 hint of what is likely wrong.
 
-**What next?** turns the checks into a step-by-step walkthrough: it points at the first check that is still failing, as "Step N of M", with a focused hint — so a student always knows the single next thing to do, and sees a 🎉 message once every check passes.
+**What next?** points at the first check that is still failing, as "Step N of M", with a focused hint — so a student always knows the single next thing to do, and sees a 🎉 message once every check passes. **Step-by-step tour** opens an interactive walkthrough that pages through every objective in order, showing each one's live ✔/✘ status and hint; "To the next unmet" jumps straight to the next thing to do and "Re-check" re-runs the checks without leaving the tour.
 
 ### Ready-made labs
 
@@ -281,6 +282,10 @@ The "LAN attacker" device (palette group Attacks) runs data-link attacks with re
 
 **Tools → QoS queues** (`Ctrl+Shift+Q`) visualises the QoS policies in effect. Pick a device and the panel lists every interface that has a service-policy, with each traffic class and its live counters: packets passed, packets dropped, bytes, and a bar showing the drop rate (queue congestion) coloured green/orange/red. It reads the same `service-policy`/`traffic-policy` bindings you configure in any vendor's CLI.
 
+## SD-WAN and SRv6
+
+**Tools → SD-WAN and SRv6** (`Ctrl+Shift+G`) adds two policy-driven forwarding tools per router. **SD-WAN** steers a destination prefix across several WAN uplinks and fails over to the next path when a path's measured loss or latency breaks its SLA. **SRv6** sends IPv6 traffic through an explicit list of segment IDs (waypoint End SIDs) carried in the packet. Theory: [SD-WAN and SRv6](sdwan.md).
+
 ## Packet analyzer
 
 **Tools → Packet analyzer** (`Ctrl+Shift+W`) captures frames like Wireshark. Choose a cable or *All cables*, press **Start capture** and generate traffic. The display filter takes a protocol name (`icmp`, `arp`, `ospf`, `dhcp`, `igmp`, …), `ip.addr==A`, `ip.src==A`, `ip.dst==A`, `vlan==N`, joined with `and`. Selecting a row shows the headers layer by layer and a hex dump; IGMP, MLD and VXLAN are decoded, and a VXLAN packet is expanded into its tunnelled inner frame. **Save .pcap…** writes the shown packets to a libpcap file that opens in Wireshark or tcpdump.
@@ -332,6 +337,7 @@ When a lab check fails, the lab panel explains the probable cause: an interface 
 | `Ctrl+Shift+U` | Multicast (IGMP, PIM) |
 | `Ctrl+Shift+X` | VXLAN (L2 overlay over L3) |
 | `Ctrl+Shift+Q` | QoS queues |
+| `Ctrl+Shift+G` | SD-WAN and SRv6 |
 | `Ctrl+F` (in a console) | Find a command |
 | `F6` | Check the lab |
 | `Ctrl+A` | Select all |

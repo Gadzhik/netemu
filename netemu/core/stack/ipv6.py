@@ -89,6 +89,7 @@ class IPv6Packet:
     hlim: int
     payload: Any
     next_header: int = 58
+    srh: Any = None                            # routing.srv6.Srh when segment-routed
 
     @property
     def protocol(self) -> int:
@@ -99,8 +100,11 @@ class IPv6Packet:
         return self.hlim
 
     def layer_lines(self) -> list[str]:
-        return [f"Source: {self.src}", f"Destination: {self.dst}", f"Hop limit: {self.hlim}",
-                f"Next header: {self.next_header} ({ {58: 'ICMPv6', 89: 'OSPFv3', 17: 'UDP'}.get(self.next_header, '?')})"]
+        lines = [f"Source: {self.src}", f"Destination: {self.dst}", f"Hop limit: {self.hlim}",
+                 f"Next header: {self.next_header} ({ {58: 'ICMPv6', 89: 'OSPFv3', 17: 'UDP', 43: 'Routing (SRH)'}.get(self.next_header, '?')})"]
+        if self.srh is not None:
+            lines += ["Segment Routing Header:"] + ["  " + s for s in self.srh.layer_lines()]
+        return lines
 
 
 @dataclass
@@ -270,6 +274,10 @@ class Ip6Stack:
         if pkt.dst.is_multicast:
             self.on_multicast6(pkt, port)
             return
+        if getattr(pkt, "srh", None) is not None and self.ip6_forwarding and self.owns_ip6(pkt.dst):
+            from ..routing import srv6
+            if srv6.on_endpoint(self, pkt, port):    # SRv6 End behavior: advance the segment list
+                return
         if self.owns_ip6(pkt.dst):
             self._deliver6(pkt, port)
             return
@@ -281,7 +289,7 @@ class Ip6Stack:
         if pkt.hlim <= 1:
             self._icmp6_error(pkt, TIME_EXCEEDED, port)
             return
-        fwd = IPv6Packet(pkt.src, pkt.dst, pkt.hlim - 1, pkt.payload, pkt.next_header)
+        fwd = IPv6Packet(pkt.src, pkt.dst, pkt.hlim - 1, pkt.payload, pkt.next_header, pkt.srh)
         if not self.send_ip6(fwd):
             self._icmp6_error(pkt, DEST_UNREACH, port)
 
@@ -367,6 +375,9 @@ class Ip6Stack:
         return self.send_ip6(IPv6Packet(IPv6Address(str(src)), dst, getattr(self, "default_ttl", 64), payload, proto))
 
     def send_ip6(self, pkt: IPv6Packet, out_port=None) -> bool:
+        if out_port is None and getattr(pkt, "srh", None) is None and getattr(self, "srv6_policies", None):
+            from ..routing import srv6
+            pkt = srv6.steer(self, pkt)          # SRv6 ingress: encapsulate into a policy if one matches
         if self.owns_ip6(pkt.dst):
             self.engine.schedule(0.0, self._deliver6, pkt, self.port_for_ip6(pkt.dst))
             return True

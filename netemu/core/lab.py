@@ -486,6 +486,27 @@ def next_step(topology, lab: Lab, lang: str = "ru") -> tuple[bool, int, str, str
     return True, 0, "", ""
 
 
+def tour_steps(topology, lab: Lab, lang: str = "ru") -> list[dict]:
+    """An ordered, interactive walkthrough of a lab: one step per check.
+
+    Each step is a dict ``{n, total, text, ok, detail, hint}`` -- the localized
+    objective, whether it currently passes, the check's own explanation and, when
+    it does not pass yet, the top diagnosis.  The GUI tour dialog pages through
+    these so the student works the task objective by objective, re-checking live.
+    """
+    from .diagnose import hints_for
+    results = evaluate(topology, lab)
+    texts = lab.localized(lang)[2]
+    steps = []
+    total = len(results)
+    for i, (c, ok, detail) in enumerate(results):
+        text = texts[i] if i < len(texts) else c.text
+        hint = "" if ok else " ".join(hints_for(topology, c)[:2])
+        steps.append({"n": i + 1, "total": total, "text": text, "ok": bool(ok),
+                      "detail": detail, "hint": hint})
+    return steps
+
+
 # ------------------------------------------------------------------------------------ auto-solve
 def apply_script(topology, script: dict, settle_ms: float = 60000.0) -> str:
     """Run the teacher's command script on each device (by name); returns the combined output."""

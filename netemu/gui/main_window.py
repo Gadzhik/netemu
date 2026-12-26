@@ -199,6 +199,9 @@ class MainWindow(QMainWindow):
         self.act_qos = self._act("Очереди QoS", self.show_qos, "Ctrl+Shift+Q")
         m.addAction(self.act_qos)
         self.qos_dock = None
+        self.act_sdwan = self._act("SD-WAN и SRv6", self.show_sdwan, "Ctrl+Shift+G")
+        m.addAction(self.act_sdwan)
+        self.sdwan_dock = None
 
         m = mb.addMenu(tr("&Вид"))
         self.act_labels = self._act("Подписи портов", self._toggle_labels, checkable=True)
@@ -832,6 +835,19 @@ class MainWindow(QMainWindow):
         self.qos_dock.raise_()
         return self.qos_panel
 
+    def show_sdwan(self):
+        from .sdwan_panel import SdwanPanel
+        if self.sdwan_dock is None:
+            self.sdwan_panel = SdwanPanel(self)
+            self.sdwan_dock = QDockWidget(tr("SD-WAN и SRv6"), self)
+            self.sdwan_dock.setObjectName("sdwan")
+            self.sdwan_dock.setWidget(self.sdwan_panel)
+            self.addDockWidget(Qt.BottomDockWidgetArea, self.sdwan_dock)
+        self.sdwan_panel.refresh()
+        self.sdwan_dock.show()
+        self.sdwan_dock.raise_()
+        return self.sdwan_panel
+
     def show_vxlan(self):
         from .vxlan_panel import VxlanPanel
         if self.vxlan_dock is None:
@@ -1127,6 +1143,8 @@ class MainWindow(QMainWindow):
             self.multicast_panel.shutdown()
         if getattr(self, "qos_dock", None) is not None:
             self.qos_panel.shutdown()
+        if getattr(self, "sdwan_dock", None) is not None:
+            self.sdwan_panel.shutdown()
         if getattr(self, "vxlan_dock", None) is not None:
             self.vxlan_panel.shutdown()
         self.close_dialogs()
