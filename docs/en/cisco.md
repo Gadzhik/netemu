@@ -810,6 +810,10 @@ Descriptions come from the CLI's own help (`?`). `A.B.C.D` is an IP address or m
 | `[no] access-list <1-2699> remark LINE` | Comment up to 100 characters |
 | `[no] bfd neighbor A.B.C.D` | Neighbor IP address |
 | `[no] bfd neighbor A.B.C.D interval <50-9999> min_rx <50-9999> multiplier <3-50>` | count |
+| `[no] bfd neighbor A.B.C.D echo` | Enable BFD echo mode (loop packets through the peer's data plane) |
+| `[no] bfd neighbor A.B.C.D authentication` | Authenticate the session with a shared key |
+| `[no] bfd neighbor A.B.C.D authentication md5/sha1/simple key WORD` | Key string |
+| `[no] bfd neighbor A.B.C.D authentication md5/sha1/simple key WORD key-id <1-255>` | id |
 | `[no] class-map match-any WORD` | class-map name |
 | `[no] class-map match-all WORD` | class-map name |
 | `[no] class-map WORD` | class-map name |
@@ -1307,6 +1311,10 @@ show ip arp inspection
 | `[no] access-list <1-2699> remark LINE` | Comment up to 100 characters |
 | `[no] bfd neighbor A.B.C.D` | Neighbor IP address |
 | `[no] bfd neighbor A.B.C.D interval <50-9999> min_rx <50-9999> multiplier <3-50>` | count |
+| `[no] bfd neighbor A.B.C.D echo` | Enable BFD echo mode (loop packets through the peer's data plane) |
+| `[no] bfd neighbor A.B.C.D authentication` | Authenticate the session with a shared key |
+| `[no] bfd neighbor A.B.C.D authentication md5/sha1/simple key WORD` | Key string |
+| `[no] bfd neighbor A.B.C.D authentication md5/sha1/simple key WORD key-id <1-255>` | id |
 | `crypto key generate rsa` | Generate RSA keys |
 | `crypto key generate rsa general-keys` | Generate a general purpose RSA key pair |
 | `crypto key generate rsa general-keys modulus <360-4096>` | size of the key modulus |

@@ -71,8 +71,13 @@ interface gi0/0
  standby 1 track bfd 203.0.113.1 decrement 30
 ```
 
-BFD liveness here is computed from the neighbour's interface state, not exchanged
-as BFD control packets.
+When the neighbour also runs BFD, the two ends exchange real **BFD control
+packets** (UDP 3784) at their transmit interval and run the Down → Init → Up
+state machine; the session drops when `multiplier` consecutive packets are
+missed (the detection timer). You can watch those packets in simulation mode and
+in a saved capture — Wireshark decodes them as BFD. When only the near end is
+configured no session forms, so NetEmu falls back to the computed liveness above
+and single-ended demos keep working.
 
 ## SRv6: segment routing over IPv6
 
@@ -111,10 +116,10 @@ advertisement, TI-LFA or flavor (PSP/USP/USD) and no uSID compression.
 
 ## Native CLI on every vendor
 
-SD-WAN, SRv6 and BFD have a native CLI dialect on every router/switch vendor,
-not only Cisco. The three features configure the same device model, so a project
-built on one vendor behaves identically on another; only the command words
-differ.
+SD-WAN, SRv6 and BFD have a native CLI dialect on every router, switch **and
+firewall** vendor, not only Cisco IOS. The three features configure the same
+device model, so a project built on one vendor behaves identically on another;
+only the command words differ.
 
 **Huawei VRP** (`system-view`):
 
@@ -174,5 +179,65 @@ View it with `show srv6`, `show sdwan`, `show bfd`. VRRP tracking:
 View it with `print` under each menu (`/routing srv6 print`, `/routing sdwan policy
 print`, `/routing bfd session print`). VRRP tracking:
 `/interface vrrp set vr1 track-bfd=10.0.13.2 track-cost=30`.
+
+**Cisco ASA** (`configure terminal`, IOS-style flat commands):
+
+```
+segment-routing srv6 locator 2001:db8:aaaa::/48
+segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64
+segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3
+sdwan policy DC match 10.9.9.0/24
+sdwan policy DC path 10.0.12.2 transport MPLS
+sdwan policy DC path 10.0.13.2 sla loss 2 latency 150
+bfd neighbor 10.0.12.2 interval 300 min_rx 300 multiplier 3
+```
+
+View it with `show segment-routing srv6`, `show sdwan policy`, `show bfd
+neighbors`; it is also written into `show running-config`.
+
+**FortiGate FortiOS** (`config` / `edit` / `set` / `next` / `end` tables):
+
+```
+config router srv6
+    set locator 2001:db8:aaaa::/48
+end
+config router srv6-policy
+    edit "TO_DC"
+        set destination 2001:db8:dead::/64
+        set segment-list "2001:db8:aaaa::2 2001:db8:aaaa::3"
+    next
+end
+config system sdwan-policy
+    edit "DC"
+        set match 10.9.9.0/24
+    next
+end
+config system sdwan-path
+    edit "1"
+        set policy "DC"
+        set nexthop 10.0.12.2
+        set transport MPLS
+    next
+    edit "2"
+        set policy "DC"
+        set nexthop 10.0.13.2
+        set sla-loss 2
+        set sla-latency 150
+    next
+end
+config router bfd-neighbor
+    edit "10.0.12.2"
+        set min-tx 300
+        set min-rx 300
+        set multiplier 3
+    next
+end
+```
+
+View it with `show router srv6`, `show system sdwan-policy`, `show system
+sdwan-path`, `show router bfd-neighbor`, or the whole `show`.
+
+ASA and FortiGate configure VRRP through failover/clustering rather than a
+tracked FHRP group, so VRRP-BFD tracking stays on the routing vendors.
 
 See also: [VXLAN](vxlan.md), [multicast](multicast.md).

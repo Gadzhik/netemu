@@ -586,6 +586,11 @@ class CiscoSession(TreeSession):
                      P.arg(P.NumArg(8000, 10000000000, "<8000-10000000000>"), "Bits per second",
                            P.arg(P.LineArg(), "burst / actions", handler=lambda s, a, n: s.pset("police", a[0], n)),
                            handler=lambda s, a, n: s.pset("police", a[0], n), negatable=True),
+                     negatable=True),
+                P.kw("shape", "Traffic shaping (buffer and release at a rate)",
+                     P.kw("average", "Committed Rate (bits per second)",
+                          P.arg(P.NumArg(8000, 10000000000, "<8000-10000000000>"), "Bits per second",
+                                handler=lambda s, a, n: s.pset("shape", a[0], n), negatable=True)),
                      negatable=True)], key=lambda x: x.word or "")
             t["config-if"] = sorted(t["config-if"] + [P.kw("service-policy", "Configure CPL Service Policy",
                 P.kw("input", "Assign policy-map to the input of an interface",
@@ -1200,6 +1205,20 @@ class CiscoSession(TreeSession):
                                                                      P.arg(P.NumArg(3, 50, "<3-50>"), "count",
                                                                            handler=lambda s, a, n: s.bfd_neighbor(a[0], a[1], a[2], a[3], n),
                                                                            negatable=True)))))),
+                                          P.kw("echo", "Enable BFD echo mode (loop packets through the peer's data plane)",
+                                               handler=lambda s, a, n: s.bfd_echo(a[0], not n), negatable=True),
+                                          P.kw("authentication", "Authenticate the session with a shared key",
+                                               P.arg(P.WordArg("md5|sha1|simple"), "Auth type",
+                                                     P.kw("key", "Shared key",
+                                                          P.arg(P.WordArg("WORD"), "Key string",
+                                                                P.kw("key-id", "Key identifier",
+                                                                     P.arg(P.NumArg(1, 255, "<1-255>"), "id",
+                                                                           handler=lambda s, a, n: s.bfd_auth(a[0], a[1], a[2], a[3], n),
+                                                                           negatable=True)),
+                                                                handler=lambda s, a, n: s.bfd_auth(a[0], a[1], a[2], 1, n),
+                                                                negatable=True))),
+                                               handler=lambda s, a, n: s.bfd_auth(a[0], None, None, None, True) if n else s.err_incomplete("", 0),
+                                               negatable=True),
                                           handler=lambda s, a, n: s.bfd_neighbor(a[0], None, None, None, n),
                                           negatable=True)),
                                negatable=True))
@@ -2091,6 +2110,8 @@ class CiscoSession(TreeSession):
                     out.append(f"      set dscp {DSCP_NAMES.get(c.set_dscp, c.set_dscp)}")
                 if c.police_bps:
                     out.append(f"      police cir {c.police_bps} bc 1500 conform-action transmit exceed-action drop")
+                if c.shape_bps:
+                    out.append(f"      shape average {c.shape_bps}")
         return "\n".join(out)
 
     # -- GRE / IPsec ---------------------------------------------------------------------------
@@ -2761,6 +2782,38 @@ class CiscoSession(TreeSession):
         self.device.bfd[str(a)] = {"min_tx": int(tx) if tx else 300,
                                    "min_rx": int(rx) if rx else 300,
                                    "multiplier": int(mult) if mult else 3}
+        if getattr(self.device, "bfd_proto", None) is not None:
+            self.device.bfd_proto._arm()
+        return None
+
+    def bfd_echo(self, ip, on):
+        from ..addresses import IPv4Address
+        try:
+            a = str(IPv4Address(str(ip)))
+        except ValueError:
+            return "% Invalid address"
+        c = self.device.bfd.setdefault(a, {"min_tx": 300, "min_rx": 300, "multiplier": 3})
+        if on:
+            c["echo"] = True
+        else:
+            c.pop("echo", None)
+        self.device.bfd_proto._arm()
+        return None
+
+    def bfd_auth(self, ip, atype, key, keyid, negate):
+        from ..addresses import IPv4Address
+        try:
+            a = str(IPv4Address(str(ip)))
+        except ValueError:
+            return "% Invalid address"
+        c = self.device.bfd.setdefault(a, {"min_tx": 300, "min_rx": 300, "multiplier": 3})
+        if negate:
+            c.pop("auth", None)
+            return None
+        if str(atype).lower() not in ("md5", "sha1", "simple"):
+            return "% Invalid authentication type (md5|sha1|simple)"
+        c["auth"] = {"type": str(atype).lower(), "key": str(key), "keyid": int(keyid)}
+        self.device.bfd_proto._arm()
         return None
 
     def show_bfd(self):
@@ -2768,10 +2821,12 @@ class CiscoSession(TreeSession):
         if not dev.bfd:
             return "No BFD sessions configured\n"
         out = ["BFD Neighbors",
-               "NeighAddr         State   Tx/Rx/Mult"]
+               "NeighAddr         State   Tx/Rx/Mult  Echo  Auth"]
         for ip, c in sorted(dev.bfd.items()):
             st = "Up" if dev._bfd_up(ip) else "Down"
-            out.append(f"{ip:<17} {st:<7} {c['min_tx']}/{c['min_rx']}/{c['multiplier']}")
+            echo = "on" if c.get("echo") else "-"
+            auth = c["auth"]["type"] if c.get("auth") else "-"
+            out.append(f"{ip:<17} {st:<7} {c['min_tx']}/{c['min_rx']}/{c['multiplier']:<6} {echo:<5} {auth}")
         return "\n".join(out) + "\n"
 
     # -- SD-WAN (policy-based path selection) ------------------------------------------------
@@ -5915,6 +5970,12 @@ def render_running(device, cfg: dict) -> str:
     for ip, b in (cfg.get("bfd") or {}).items():
         lines.append(f"bfd neighbor {ip} interval {int(b.get('min_tx', 300))} "
                      f"min_rx {int(b.get('min_rx', 300))} multiplier {int(b.get('multiplier', 3))}")
+        if b.get("echo"):
+            lines.append(f"bfd neighbor {ip} echo")
+        if b.get("auth"):
+            au = b["auth"]
+            lines.append(f"bfd neighbor {ip} authentication {au.get('type', 'simple')} "
+                         f"key {au.get('key', '')} key-id {int(au.get('keyid', 1))}")
     vx = cfg.get("vxlan") or {}
     if vx:
         for vni, vc in sorted(vx.items(), key=lambda kv: int(kv[0])):
@@ -6179,6 +6240,8 @@ def render_running(device, cfg: dict) -> str:
                     lines.append(f"  set dscp {DSCP_NAMES.get(c['set_dscp'], c['set_dscp'])}")
                 if c.get("police_bps"):
                     lines.append(f"  police cir {c['police_bps']}")
+                if c.get("shape_bps"):
+                    lines.append(f"  shape average {c['shape_bps']}")
             lines.append("!")
         for addr, key in (cfg.get("extra") or {}).get("isakmp_keys", {}).items():
             lines += ["crypto isakmp policy 10", " encr aes 256", " authentication pre-share", " group 14", "!",

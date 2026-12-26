@@ -83,6 +83,67 @@ def test_evpn_round_trips():
     assert t2.devices[sw2.id].evpn is False
 
 
+def build_irb():
+    """A(VNI10/VLAN10) - SW1 == underlay == SW2 - B(VNI20/VLAN20); both subnets stretched,
+    with a distributed anycast gateway (shared SVI IP + MAC) on both leaves (symmetric IRB)."""
+    V10, V20, V99, N10, N20 = 10, 20, 99, 10010, 10020
+    t = Topology()
+    sw1, sw2 = t.add_device("cisco-2960"), t.add_device("cisco-2960")
+    a, b = t.add_device("pc"), t.add_device("pc")
+    p1, p2 = sw1.physical_ports(), sw2.physical_ports()
+    t.connect(a.nic, p1[0]); t.connect(b.nic, p2[0]); t.connect(p1[1], p2[1])
+    for sw, access, avlan, uplink, uip, peer in ((sw1, p1[0], V10, p1[1], "10.0.0.1", "10.0.0.2"),
+                                                 (sw2, p2[0], V20, p2[1], "10.0.0.2", "10.0.0.1")):
+        for v in (V10, V20, V99):
+            sw.add_vlan(v)
+        access.mode, access.pvid, access.access_vlan = "access", avlan, avlan
+        uplink.mode, uplink.pvid, uplink.access_vlan = "access", V99, V99
+        sw.add_svi(V99).ip = IPv4Interface(f"{uip}/24")
+        sw.ip_routing = True
+        sw.vtep_src = IPv4Address(uip)
+        sw.vxlan = {N10: {"vlan": V10, "peers": [IPv4Address(peer)]},
+                    N20: {"vlan": V20, "peers": [IPv4Address(peer)]}}
+        sw.evpn = True
+        sw.anycast_gw = {V10: "192.168.10.1/24", V20: "192.168.20.1/24"}
+        sw._apply_anycast_gw()
+    a.set_ip("192.168.10.5", "255.255.255.0"); a.set_gateway("192.168.10.1")
+    b.set_ip("192.168.20.5", "255.255.255.0"); b.set_gateway("192.168.20.1")
+    t.engine.run(max_time=31_000)
+    _ping(None, b, "192.168.20.1"); _ping(None, a, "192.168.10.1")   # hosts come online (type-2 to peers)
+    t.engine.run(max_time=5000)
+    return t, sw1, sw2, a, b
+
+
+def test_anycast_gateway_routes_between_vnis_across_leaves():
+    t, sw1, sw2, a, b = build_irb()
+    assert ping(a, "192.168.20.5")                        # A (VNI10) -> B (VNI20), routed by the local gateway
+    assert ping(b, "192.168.10.5")
+    # the gateway is distributed: both leaves answer for the same MAC on both VLANs
+    from netemu.core.addresses import MacAddress
+    gw = MacAddress.parse("0000.0c9f.f001")
+    assert sw1.svi_for_vlan(10).mac == gw and sw2.svi_for_vlan(10).mac == gw
+
+
+def test_evpn_type3_imet_and_type5_prefix_routes():
+    t, sw1, sw2, a, b = build_irb()
+    # type-3 (inclusive multicast): each leaf learned the other as a BUM member of both VNIs
+    assert IPv4Address("10.0.0.2") in sw1.evpn_imet.get(10010, set())
+    assert IPv4Address("10.0.0.2") in sw1.evpn_imet.get(10020, set())
+    # type-5 (IP prefix): each leaf advertised its anycast-gateway subnets to the other
+    assert sw1.evpn_type5.get("192.168.20.0/24") == IPv4Address("10.0.0.2")
+    assert sw2.evpn_type5.get("192.168.10.0/24") == IPv4Address("10.0.0.1")
+
+
+def test_anycast_gateway_round_trips():
+    t, sw1, sw2, a, b = build_irb()
+    t2 = topology_from_dict(topology_to_dict(t), Topology())
+    r1 = t2.devices[sw1.id]
+    assert r1.anycast_gw == {10: "192.168.10.1/24", 20: "192.168.20.1/24"}
+    assert r1.anycast_mac == "0000.0c9f.f001"
+    from netemu.core.addresses import MacAddress
+    assert r1.svi_for_vlan(10).mac == MacAddress.parse("0000.0c9f.f001")   # SVIs rebuilt on load
+
+
 ERRORS = ("% Invalid", "% Incomplete", "% Ambiguous", "% Unknown", "is not recognized")
 
 NVE_CONFIG = ["enable", "configure terminal",

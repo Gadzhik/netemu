@@ -70,9 +70,31 @@ class VxlanPanel(QWidget):
         g.addWidget(b_add)
         lay.addWidget(box)
 
+        gwbox = QGroupBox(tr("Распределённый anycast-шлюз (IRB между VNI)"))
+        gw = QHBoxLayout(gwbox)
+        gw.addWidget(QLabel(tr("MAC шлюза:")))
+        self.gwmac = QLineEdit()
+        self.gwmac.setPlaceholderText("0000.0c9f.f001")
+        self.gwmac.setMaximumWidth(140)
+        self.gwmac.editingFinished.connect(self._set_gwmac)
+        gw.addWidget(self.gwmac)
+        gw.addWidget(QLabel("VLAN:"))
+        self.gwvlan = QSpinBox()
+        self.gwvlan.setRange(1, 4094)
+        self.gwvlan.setValue(10)
+        gw.addWidget(self.gwvlan)
+        gw.addWidget(QLabel(tr("Адрес шлюза:")))
+        self.gwaddr = QLineEdit()
+        self.gwaddr.setPlaceholderText("192.168.10.1/24")
+        gw.addWidget(self.gwaddr, 1)
+        b_gw = QPushButton(tr("Добавить"))
+        b_gw.clicked.connect(self._add_gw)
+        gw.addWidget(b_gw)
+        lay.addWidget(gwbox)
+
         lay.addWidget(QLabel(tr("Отображения VNI на этом VTEP:")))
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["VNI", "VLAN", tr("Пиры"), ""])
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["VNI", "VLAN", tr("Anycast-шлюз"), tr("Пиры"), ""])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -85,6 +107,14 @@ class VxlanPanel(QWidget):
         self.learned.verticalHeader().setVisible(False)
         self.learned.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.learned, 1)
+
+        lay.addWidget(QLabel(tr("Маршруты EVPN (тип-3 BUM-членство, тип-5 IP-префикс):")))
+        self.routes = QTableWidget(0, 3)
+        self.routes.setHorizontalHeaderLabels([tr("Тип"), tr("VNI / префикс"), tr("Удалённый VTEP")])
+        self.routes.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.routes.verticalHeader().setVisible(False)
+        self.routes.setEditTriggers(QTableWidget.NoEditTriggers)
+        lay.addWidget(self.routes, 1)
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._refresh_learned)
@@ -120,6 +150,7 @@ class VxlanPanel(QWidget):
     def _sw_changed(self):
         d = self._dev()
         self.src.setText(str(d.vtep_src) if d is not None and d.vtep_src is not None else "")
+        self.gwmac.setText(getattr(d, "anycast_mac", "") if d is not None else "")
         self.evpn_chk.blockSignals(True)
         self.evpn_chk.setChecked(bool(getattr(d, "evpn", False)))
         self.evpn_chk.setEnabled(d is not None)
@@ -132,6 +163,43 @@ class VxlanPanel(QWidget):
         if d is not None:
             d.evpn = bool(on)
             self.window.ctl.engine.emit("device_changed", d)
+
+    def _set_gwmac(self):
+        d = self._dev()
+        text = self.gwmac.text().strip()
+        if d is None or not text:
+            return
+        try:
+            from ..core.addresses import MacAddress
+            MacAddress.parse(text)
+        except ValueError:
+            QMessageBox.warning(self, tr("VXLAN"), tr("Неверный MAC-адрес."))
+            return
+        d.anycast_mac = text
+        d._apply_anycast_gw()
+        self.window.ctl.engine.emit("device_changed", d)
+
+    def _add_gw(self):
+        d = self._dev()
+        if d is None:
+            return
+        try:
+            from ..core.addresses import IPv4Interface
+            addr = self.gwaddr.text().strip()
+            IPv4Interface(addr)
+        except ValueError:
+            QMessageBox.warning(self, tr("VXLAN"), tr("Неверный IP-адрес."))
+            return
+        d.set_anycast_gw(self.gwvlan.value(), addr)
+        self.window.ctl.engine.emit("device_changed", d)
+        self._fill_table()
+
+    def _remove_gw(self, vlan):
+        d = self._dev()
+        if d is not None:
+            d.set_anycast_gw(vlan, None)
+            self.window.ctl.engine.emit("device_changed", d)
+            self._fill_table()
 
     def _set_src(self):
         d = self._dev()
@@ -175,12 +243,15 @@ class VxlanPanel(QWidget):
         self.table.setRowCount(len(items))
         for i, (vni, cfg) in enumerate(items):
             peers = ", ".join(str(p) for p in cfg.get("peers", []))
+            vlan = cfg.get("vlan")
+            gw = (d.anycast_gw.get(vlan, "") if d is not None else "")
             self.table.setItem(i, 0, QTableWidgetItem(str(vni)))
-            self.table.setItem(i, 1, QTableWidgetItem(str(cfg.get("vlan"))))
-            self.table.setItem(i, 2, QTableWidgetItem(peers))
+            self.table.setItem(i, 1, QTableWidgetItem(str(vlan)))
+            self.table.setItem(i, 2, QTableWidgetItem(gw))
+            self.table.setItem(i, 3, QTableWidgetItem(peers))
             btn = QPushButton(tr("Удалить"))
             btn.clicked.connect(lambda _=False, v=vni: self._remove(v))
-            self.table.setCellWidget(i, 3, btn)
+            self.table.setCellWidget(i, 4, btn)
 
     def _refresh_learned(self):
         try:
@@ -191,5 +262,19 @@ class VxlanPanel(QWidget):
                 self.learned.setItem(i, 0, QTableWidgetItem(str(vni)))
                 self.learned.setItem(i, 1, QTableWidgetItem(str(mac)))
                 self.learned.setItem(i, 2, QTableWidgetItem(str(peer)))
+            self._refresh_routes(d)
         except RuntimeError:
             self._timer.stop()
+
+    def _refresh_routes(self, d):
+        rt = []
+        for vni in sorted(getattr(d, "evpn_imet", {}) if d is not None else {}):
+            for peer in sorted(d.evpn_imet[vni], key=str):
+                rt.append(("type-3", str(vni), str(peer)))
+        for prefix, peer in sorted((d.evpn_type5.items() if d is not None else [])):
+            rt.append(("type-5", prefix, str(peer)))
+        self.routes.setRowCount(len(rt))
+        for i, (kind, where, peer) in enumerate(rt):
+            self.routes.setItem(i, 0, QTableWidgetItem(kind))
+            self.routes.setItem(i, 1, QTableWidgetItem(where))
+            self.routes.setItem(i, 2, QTableWidgetItem(peer))

@@ -34,11 +34,11 @@ from ipaddress import ip_address, ip_network
 
 CHECK_TYPES = ("ping", "noping", "route", "ospf", "hostname", "vlan", "ip", "dhcp", "nat", "ssh", "stproot", "fhrp",
                "wifi", "access", "bgp", "channel", "psec", "phone", "ospf6", "http", "available", "ddos",
-               "clean", "immune", "outbreak", "c2blocked", "mitm", "stproot", "mcast", "srv6", "sdwan")
+               "clean", "immune", "outbreak", "c2blocked", "mitm", "stproot", "mcast", "srv6", "sdwan", "bfd")
 NEED = {"ping": 2, "noping": 2, "route": 2, "ospf": 2, "hostname": 2, "vlan": 2, "ip": 2, "dhcp": 1, "nat": 1,
         "ssh": 1, "stproot": 1, "fhrp": 2, "wifi": 1, "access": 3, "bgp": 2, "channel": 2, "psec": 2, "phone": 1,
         "ospf6": 2, "http": 2, "available": 2, "ddos": 2, "clean": 1, "immune": 2, "outbreak": 3, "c2blocked": 1,
-        "mitm": 1, "mcast": 3, "srv6": 2, "sdwan": 3}
+        "mitm": 1, "mcast": 3, "srv6": 2, "sdwan": 3, "bfd": 2}
 
 
 # ------------------------------------------------------------------------------------ crypto
@@ -351,6 +351,8 @@ def run_check(topology, c: Check) -> tuple[bool, str]:
             return _srv6(topology, dev, a[1])
         if k == "sdwan":
             return _sdwan(topology, dev, a[1], a[2])
+        if k == "bfd":
+            return _bfd(topology, dev, a[1])
         if k == "ddos":
             from .security.ddos import human_bps, monitor
             m = monitor(topology)
@@ -466,6 +468,26 @@ def _sdwan(topology, dev, dst, primary) -> tuple[bool, str]:
     backup = res2[1] if res2 else None
     ok = backup is not None and backup != want
     return ok, (f"prefers {want}, fails over to {backup}" if ok else f"no failover (still {backup})")
+
+
+def _bfd(topology, dev, ip) -> tuple[bool, str]:
+    """A BFD session on *dev* toward *ip* is Up, driven by real control packets
+    exchanged with the peer (so BFD must be configured on both ends)."""
+    from ipaddress import IPv4Address
+    try:
+        a = str(IPv4Address(str(ip)))
+    except ValueError:
+        return False, "bad address"
+    if a not in getattr(dev, "bfd", {}):
+        return False, f"{dev.name} has no BFD session to {a}"
+    topology.engine.run(max_time=3000)                       # let the three-way handshake converge
+    s = getattr(dev, "bfd_proto", None) and dev.bfd_proto.sessions.get(a)
+    verified = s is not None and s.last_rx is not None
+    if dev._bfd_up(a) and verified:
+        return True, f"BFD session to {a} is Up (control packets exchanged)"
+    if not verified:
+        return False, f"no BFD control packets from {a} — configure BFD on both ends (and match any auth key)"
+    return False, f"BFD session to {a} is {s.state}"
 
 
 def _available(topology, dev, url, percent) -> tuple[bool, str]:

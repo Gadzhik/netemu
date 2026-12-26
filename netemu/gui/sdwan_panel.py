@@ -185,6 +185,8 @@ class SdwanPanel(QWidget):
             d.bfd.setdefault(nexthop, {"min_tx": 300, "min_rx": 300, "multiplier": 3})
         else:
             d.bfd.pop(nexthop, None)
+        if getattr(d, "bfd_proto", None) is not None:
+            d.bfd_proto._arm()                       # start sending control packets if a session was added
         self.window.ctl.engine.emit("device_changed", d)
         self._fill_sdwan()
 

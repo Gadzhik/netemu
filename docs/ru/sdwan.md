@@ -74,8 +74,13 @@ interface gi0/0
  standby 1 track bfd 203.0.113.1 decrement 30
 ```
 
-Доступность BFD здесь вычисляется по состоянию интерфейса соседа, а не
-обменивается управляющими пакетами BFD.
+Если BFD включён и на соседе, оба конца обмениваются настоящими **управляющими
+пакетами BFD** (UDP 3784) со своим интервалом передачи и работают по конечному
+автомату Down → Init → Up; сессия падает, когда подряд потеряно `multiplier`
+пакетов (таймер обнаружения). Эти пакеты видны в режиме симуляции и в
+сохранённом захвате — Wireshark разбирает их как BFD. Если BFD настроен только
+на ближнем конце, сессия не поднимается, и NetEmu возвращается к вычисляемой
+доступности выше, так что односторонние демонстрации продолжают работать.
 
 ## SRv6: сегментная маршрутизация по IPv6
 
@@ -117,9 +122,10 @@ IS-IS/BGP, TI-LFA, флейворов (PSP/USP/USD) и сжатия uSID.
 ## Нативный CLI на каждом вендоре
 
 SD-WAN, SRv6 и BFD имеют нативный диалект CLI у каждого вендора
-маршрутизаторов/коммутаторов, а не только у Cisco. Все три функции настраивают
-одну и ту же модель устройства, поэтому проект, собранный на одном вендоре,
-ведёт себя одинаково на другом — отличаются только слова команд.
+маршрутизаторов, коммутаторов **и межсетевых экранов**, а не только у Cisco IOS.
+Все три функции настраивают одну и ту же модель устройства, поэтому проект,
+собранный на одном вендоре, ведёт себя одинаково на другом — отличаются только
+слова команд.
 
 **Huawei VRP** (`system-view`):
 
@@ -179,5 +185,66 @@ configure bfd neighbor 10.0.12.2 interval 300 min-rx 300 multiplier 3
 Просмотр — командой `print` в каждом меню (`/routing srv6 print`,
 `/routing sdwan policy print`, `/routing bfd session print`). Отслеживание в VRRP:
 `/interface vrrp set vr1 track-bfd=10.0.13.2 track-cost=30`.
+
+**Cisco ASA** (`configure terminal`, плоские команды в стиле IOS):
+
+```
+segment-routing srv6 locator 2001:db8:aaaa::/48
+segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64
+segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3
+sdwan policy DC match 10.9.9.0/24
+sdwan policy DC path 10.0.12.2 transport MPLS
+sdwan policy DC path 10.0.13.2 sla loss 2 latency 150
+bfd neighbor 10.0.12.2 interval 300 min_rx 300 multiplier 3
+```
+
+Просмотр: `show segment-routing srv6`, `show sdwan policy`, `show bfd
+neighbors`; команды также попадают в `show running-config`.
+
+**FortiGate FortiOS** (таблицы `config` / `edit` / `set` / `next` / `end`):
+
+```
+config router srv6
+    set locator 2001:db8:aaaa::/48
+end
+config router srv6-policy
+    edit "TO_DC"
+        set destination 2001:db8:dead::/64
+        set segment-list "2001:db8:aaaa::2 2001:db8:aaaa::3"
+    next
+end
+config system sdwan-policy
+    edit "DC"
+        set match 10.9.9.0/24
+    next
+end
+config system sdwan-path
+    edit "1"
+        set policy "DC"
+        set nexthop 10.0.12.2
+        set transport MPLS
+    next
+    edit "2"
+        set policy "DC"
+        set nexthop 10.0.13.2
+        set sla-loss 2
+        set sla-latency 150
+    next
+end
+config router bfd-neighbor
+    edit "10.0.12.2"
+        set min-tx 300
+        set min-rx 300
+        set multiplier 3
+    next
+end
+```
+
+Просмотр: `show router srv6`, `show system sdwan-policy`, `show system
+sdwan-path`, `show router bfd-neighbor` или команда `show` целиком.
+
+ASA и FortiGate реализуют резервирование через failover/кластеризацию, а не
+через отслеживаемую FHRP-группу, поэтому отслеживание BFD в VRRP остаётся у
+вендоров маршрутизаторов.
 
 См. также: [VXLAN](vxlan.md), [multicast](multicast.md).

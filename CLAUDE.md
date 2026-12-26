@@ -12,7 +12,7 @@ NetEmu is an educational network simulator in the spirit of Cisco Packet Tracer.
 There is a canvas with cables, a simulation mode with packet animation, labs with automatic checks,
 teacher mode, LAN collaboration and a Russian/English UI.
 
-Current version: **0.19.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
+Current version: **0.24.0** (`netemu/__init__.py`, `pyproject.toml`, `installer/netemu.iss`).
 - README.md is in English, README.ru.md in Russian.
 - User docs are in `docs/en` and `docs/ru`; they are also shown in the app via F1.
 
@@ -52,7 +52,7 @@ python -m venv .venv
 .venv/Scripts/python -m pyflakes netemu tools         # lint, must print nothing
 .venv/Scripts/python -m pytest -q tests                # ~500 tests, ~10-20 s, GUI tests off screen
 .venv/Scripts/python tools/gen_docs.py                 # regenerate CLI command tables in docs/*/*.md
-.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 41 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py, 39: labs_multicast.py, 40-41: labs_sdwan.py)
+.venv/Scripts/python tools/make_labs.py                # rebuild + verify the 42 ready-made labs (…: labs_more/ddos/malware.py, 31-33: labs_l2.py, 36-38: labs_automation.py, 39: labs_multicast.py, 40-42: labs_sdwan.py)
 .venv/Scripts/python tools/screenshots.py              # re-render docs/images/*.png (English UI, off screen)
 .venv/Scripts/python tools/build.py                    # PyInstaller build -> release/ (zip; setup.exe via Inno Setup)
 ```
@@ -434,15 +434,114 @@ python -m venv .venv
       round-trips, native show/export shows it; + VRRP BFD-tracking parse & persist). `tools/gen_docs.py`
       regenerated the vendor command tables; `docs/*/sdwan.md` gained a "Native CLI on every vendor" section.
       540 tests.
+24. **0.20.0, SD-WAN / SRv6 / BFD native CLI on the two firewalls** (the follow-up to 0.19.0): Cisco ASA and
+    FortiGate are both `category == "router"` → `Router` instances, so they already carry the vendor-neutral
+    `srv6_locator`/`srv6_policies`/`sdwan`/`bfd` state; this is pure CLI parse + native render + show, nothing
+    in the core changed. Both wrap the shared `cli/base.py` helpers (`from . import base as _base`).
+    - **Cisco ASA** (`cli/asa.py`, a `TreeSession`): IOS-style flat global commands in config mode —
+      `segment-routing srv6 locator <v6/len>` / `… policy NAME destination|segment-list …`; `sdwan policy NAME
+      match <A.B.C.D/len>` / `… path NH [transport L | sla loss N latency N | loss N latency N]`; `bfd neighbor
+      <ip> [interval T min_rx R multiplier M]` (all `no`-negatable, bare `no … locator` clears). Show:
+      `show segment-routing srv6`, `show sdwan [policy]`, `show bfd [neighbors]`. Rendered into
+      `show running-config` via module `_asa_overlay_lines(d)`. Handlers `srv6_loc/srv6_dest/srv6_seglist/
+      srv6_del/sdwan_match/sdwan_path/sdwan_del/bfd_nb` + `show_srv6/show_sdwan/show_bfd`, `_e` → `ERROR: …`.
+    - **FortiGate** (`cli/fortigate.py`, a `CliSession`): FortiOS `config`/`edit`/`set`/`next`/`end` tables.
+      To fit the one-level table machinery without FortiOS's real deep nesting, the three features are modelled
+      as flat tables in `OVERLAY_TABLES` (`router srv6` [direct set-level], `router srv6-policy`,
+      `system sdwan-policy`, `system sdwan-path` [one edit per path, keyed by next hop, with `set policy`],
+      `router bfd-neighbor`) that route straight to `_base` instead of the `extra["forti"]` tables — so
+      persistence is the device state and `show` regenerates each block from it (`_show_overlay`,
+      `_overlay`/`_overlay_commit`/`_overlay_delete`, added to the full `show` when non-empty). ASA/FortiGate
+      have no VRRP-BFD tracking (they do failover/clustering, not a tracked FHRP group) — by design.
+    - Tests: `cisco-asa5506` and `fortigate-60f` added to `tests/test_sdwan_vendors.py` CASES (state lands,
+      persists, native show shows it). `docs/*/sdwan.md` "Native CLI on every vendor" gained ASA + FortiGate
+      blocks. ASA/FortiGate are not in `DOC_VENDORS`, so no generated command tables. 542 tests.
+25. **0.21.0, real BFD control packets**: BFD liveness, computed from topology interface state until now, is
+    now driven by actual packets when both ends run BFD. `core/routing/bfd.py`: `BfdPacket` (state/discriminators/
+    intervals/mult, `label="BFD"` + `summary`/`layer_lines` so the analyzer decodes it) and a per-router `Bfd`
+    manager (`dev.bfd_proto`, created in `Router.__init__`, reset in `reset_protocols`). It keeps one
+    `BfdSession` per configured neighbour (`dev.bfd` is still the persisted config dict — the manager is
+    runtime-only), self-arms a periodic timer (`_arm`/`_periodic`, interval = min configured `min_tx`, like
+    `Fhrp`), and each tick sends a control packet (single-hop, UDP 3784, via `dev.send_udp(..., src=port.ip.ip)`)
+    and runs the detection timer (`remote_mult × max(remote_tx, our min_rx)`). `receive` (dispatched in
+    `deliver_protocol` on UDP dport 3784) runs the Down→Init→Up state machine; on a state change `_notify`
+    calls `routes_changed` + `fhrp.tick` so SD-WAN path choice and FHRP tracking react. **Backwards-compatible
+    hybrid:** `Bfd.up(ip)` returns None until packets arrive, and `Router._bfd_up` uses the real session verdict
+    only then, otherwise falls back to the old computed liveness — so single-ended configs (and every existing
+    test/lab that just sets `r1.bfd=…`) behave exactly as before; a session only comes up when the far end also
+    runs BFD. Armed from the CLI setters (`cli/base.bfd_neighbor_set`, Cisco `bfd_neighbor`), from `apply_config`
+    (load) and from `link_state_changed`. `core/pcap.py` serialises a real 24-byte RFC 5880 control packet
+    (state/discriminators/intervals) so a capture decodes in Wireshark. The per-vendor `show bfd` renderers were
+    unchanged — they already print `dev._bfd_up(ip)`, which now reflects the packet-driven session. Tests in
+    `tests/test_sdwan.py` (session comes up from the handshake; detection timer fails and recovers; single-ended
+    fallback; pcap serialisation). 546 tests.
+26. **0.22.0, BFD echo mode + authentication + a dedicated BFD lab** (items 1-2 of the "next time" list):
+    - **Echo + auth** in `core/routing/bfd.py`: `BFD_ECHO_PORT=3785`; a configured session also sends an echo
+      packet (`BfdEcho`) the peer loops straight back (`echo_receive`), and `_detect` additionally fails the
+      session when echoes stop (only once the first echo has returned). Authentication is a per-neighbour dict
+      `{"type": md5|sha1|simple, "keyid", "key"}` (`auth_tuple()` normalises it): the control packet carries it
+      and `receive` discards a packet whose auth does not match (A-bit set in the pcap, Simple Password section).
+      With auth or echo configured the session is **strict** — `Bfd.up(ip)` never falls back to computed
+      liveness, so a key mismatch really drops it. Cisco CLI: `bfd neighbor <ip> echo` and `bfd neighbor <ip>
+      authentication (md5|sha1|simple) key WORD [key-id N]`; `show bfd neighbors` gained Echo/Auth columns;
+      round-trips through `render_running` + `to_config`. (Still no echo on the other vendors' CLI, and no
+      real MD5/SHA1 digest — the key is compared verbatim.)
+    - **Lab 42-bfd** (`tools/labs_sdwan.py`, wired into `make_labs.py`): R1—SW1—R2 with R2 pre-configured for
+      an **authenticated** BFD neighbour (key `netemu123`); the student configures R1's matching neighbour +
+      key so the session comes up. New lab check **`bfd <device> <neighbour-ip>`** (`core/lab._bfd`, NEED 2):
+      runs the engine and passes only when the real packet-driven session reaches Up. 42 labs total.
+    - Tests: echo/auth in `tests/test_sdwan.py`; `tests/test_qos.py` unaffected. Docs `docs/*/sdwan.md`.
+27. **0.23.0, QoS traffic shaping + a live shaper-queue gauge** (item 3): `security/qos.py` `QosClass` gained
+    `shape_bps` (+ a `shaped` counter). Unlike policing (drop above the rate), **shaping** buffers a packet and
+    re-sends it later: `apply()` runs a leaky-bucket shaper (`_shape`, state in `dev._qos_shapers` keyed by
+    `(port, direction, policy, class)`), returns None to hold the packet, and schedules `dev.send_ip(pkt,
+    in_port=None)` after the computed delay (re-sent with `in_port=None` so it skips `egress_filter` and is not
+    re-shaped/re-NATed). A finite buffer (`SHAPE_MAX_BUFFER_MS=500`) tail-drops the overflow. `shaper_backlog(...)`
+    returns the current buffered bytes for the panel. Cisco CLI `shape average <bps>` under `policy-map`/`class`
+    (render in `show run` + startup replay). GUI `gui/qos_panel.py` gained a **Shaper queue** column: a live bar
+    that fills as a burst arrives and drains at the shaped rate (the "animation", refreshed by the panel's 1 s
+    timer). Tests `tests/test_qos.py` (buffers not drops; tail-drop when full; CLI round-trip). Docs
+    `docs/*/guide.md` QoS section.
+28. **0.24.0, EVPN type-3/type-5 routes + distributed anycast gateway (inter-VNI routing)** (item 4): extends the
+    0.11.0 computed EVPN control plane (which had type-2 MAC/IP + ARP suppression) on the Switch (`devices/l2.py`).
+    - **Type-3 (inclusive multicast)**: `evpn_imet` (vni -> set of peer VTEP IPs), advertised between VTEPs in
+      `evpn_fabric_sync` (computed, like type-2). `_vxlan_egress` BUM replication now targets `_bum_peers` =
+      static peers ∪ the type-3 members.
+    - **Type-5 (IP prefix)**: `evpn_type5` (prefix str -> remote VTEP IP); each anycast-gateway leaf advertises
+      its gateway subnets to peers. Shown in the panel's new **EVPN routes** table.
+    - **Distributed anycast gateway**: `anycast_gw` (vlan -> "a.b.c.d/len") + a shared `anycast_mac`
+      (default `0000.0c9f.f001`, identical on every leaf). `_apply_anycast_gw` creates an SVI per mapped VLAN
+      with that IP + the anycast MAC and turns on `ip routing`; `svi_line_up` keeps a VXLAN-backed anycast SVI
+      up over the underlay even with no local member port. Inter-VNI routing (IRB) across leaves works through
+      the existing SVI + VXLAN datapath, made whole by two fixes: `svi_send` now runs `_vxlan_egress(routed=True)`
+      so a routed frame reaches remote VTEPs (the `routed` flag skips EVPN host-learning / ARP-suppression so the
+      gateway MAC is not learned as a host), and `_evpn_remote_learn` injects the remote host into the anycast
+      SVI's ARP cache so routing into a VNI resolves from the control plane instead of flooding an overlay ARP.
+      All of `anycast_gw`/`anycast_mac` round-trip in `to_config`/`apply_config` (SVIs rebuilt on load).
+    - Config surface is `gui/vxlan_panel.py` (the vendor-neutral VXLAN config surface, like EVPN since 0.11.0):
+      a "Distributed anycast gateway" row (gateway MAC + per-VLAN gateway address), an "Anycast GW" column in the
+      VNI table, and the EVPN-routes (type-3/type-5) table. No NX-OS `fabric forwarding` CLI yet (panel only).
+    - Tests `tests/test_vxlan.py` (`build_irb`: inter-VNI ping across leaves; type-3/type-5 present; anycast
+      round-trips) + `test_gui.py` (anycast panel). Docs `docs/*/vxlan.md`. ~560 tests.
 
 ## Known gaps / ideas for next time (also listed in README "Limitations")
 - CME and HSRP only on Cisco (Cisco technologies; VRRP everywhere) - by design.
 - L3VPN and RSVP-TE only in the Cisco CLI; RSVP signalling is computed, not sent as packets.
 - SD-WAN, SRv6 and BFD have a native CLI dialect on **every** router/switch vendor (Cisco 0.18.0; Huawei,
-  Juniper, Extreme, MikroTik 0.19.0) plus the `gui/sdwan_panel.py` panel. SRv6 is computed, not signalled
-  (no IS-IS/BGP SID advertisement, TI-LFA, flavors or uSID); SD-WAN path selection is PBR in `route_lookup`;
-  BFD liveness is computed from topology interface state, not exchanged as control packets. VRRP BFD-object
-  tracking is on every vendor too (`FhrpGroup.track`); HSRP stays Cisco-only (a Cisco technology).
+  Juniper, Extreme, MikroTik 0.19.0) **and both firewalls** (Cisco ASA + FortiGate 0.20.0) plus the
+  `gui/sdwan_panel.py` panel. SRv6 is computed, not signalled (no IS-IS/BGP SID advertisement, TI-LFA,
+  flavors or uSID); SD-WAN path selection is PBR in `route_lookup`. **BFD exchanges real control packets**
+  (UDP 3784, Down→Init→Up state machine, detection timer; 0.21.0) when both ends run it — otherwise it falls
+  back to computed liveness so single-ended demos keep working. **Echo mode (UDP 3785) and authentication**
+  (md5/sha1/simple, per-neighbour key; strict, no computed fallback) landed in 0.22.0, Cisco CLI only; the key
+  is compared verbatim (no real digest). VRRP BFD-object tracking is on every routing vendor (`FhrpGroup.track`);
+  HSRP stays Cisco-only (a Cisco technology), and ASA/FortiGate do failover/clustering rather than a tracked
+  FHRP group so they have no VRRP-BFD tracking.
+- VXLAN EVPN has a computed control plane with type-2 (MAC/IP + ARP suppression), **type-3 (inclusive multicast)
+  and type-5 (IP prefix)** routes, and a **distributed anycast gateway** for inter-VNI routing (0.24.0) —
+  configured from `gui/vxlan_panel.py`, not real BGP l2vpn-evpn, and no NX-OS `fabric forwarding` CLI yet.
+- QoS can police (drop above the rate) or **shape** (buffer + delayed re-send, finite buffer; 0.23.0, Cisco
+  `shape average` CLI only); the shaper queue is visualised live in `gui/qos_panel.py`.
 - STP is computed centrally (no max-age timers).
 - Collaboration shares the project, not the running simulation (each peer simulates locally; last writer
   wins on concurrent edits of one device).

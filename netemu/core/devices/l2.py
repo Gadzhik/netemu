@@ -78,8 +78,14 @@ class Switch(Router):
         self.vtep_src = None                 # local VTEP source IP (IPv4Address)
         self.vxlan_remote: dict = {}         # (vni, inner MacAddress) -> remote VTEP IP (flood-and-learn)
         self.evpn = False                    # EVPN control plane: advertise MAC/IP instead of flooding
-        self.evpn_local: dict = {}           # (vni, MacAddress) -> local host IP (advertised to peers)
+        self.evpn_local: dict = {}           # (vni, MacAddress) -> local host IP (advertised to peers), type-2
         self.evpn_arp: dict = {}             # (vni, IPv4Address) -> MacAddress (remote, for ARP suppression)
+        self.evpn_imet: dict = {}            # vni -> set(peer vtep IP): type-3 inclusive-multicast membership
+        self.evpn_type5: dict = {}           # prefix str -> remote vtep IP: type-5 IP-prefix routes
+        # Distributed anycast gateway: same SVI IP + MAC on every leaf, so a host's default
+        # gateway is always the local VTEP (symmetric/asymmetric IRB between stretched VNIs).
+        self.anycast_gw: dict = {}           # vlan -> "a.b.c.d/len" (the shared gateway address)
+        self.anycast_mac = "0000.0c9f.f001"  # shared anycast gateway MAC (all leaves identical)
         from .stp import Stp
         self.stp = Stp(self)
         from ..packets import VXLAN_PORT
@@ -120,6 +126,9 @@ class Switch(Router):
             return any(p.is_up for p in self.physical_ports())
         if svi.vlan not in self.vlans:
             return False
+        if svi.vlan in self.anycast_gw and self.vtep_src is not None \
+                and self._vni_for_vlan(svi.vlan)[1] is not None:
+            return any(p.is_up for p in self.physical_ports())   # VNI members live over the VXLAN underlay
         return any(p.is_up and self.forwarding(p) and p.vlan_out(svi.vlan)[0] for p in self.l2_ports())
 
     def svi_send(self, svi, frame: EthernetFrame) -> bool:
@@ -136,6 +145,9 @@ class Switch(Router):
             member, tag = p.vlan_out(vlan)
             if member:
                 sent = p.send(replace(frame, vlan=tag)) or sent
+        if self.vxlan and self._vni_for_vlan(vlan)[1] is not None:
+            self._vxlan_egress(frame, vlan, routed=True)  # routed frame into a VNI: reach remote VTEPs too
+            sent = True
         return sent
 
     def _to_l3(self, frame: EthernetFrame, vlan: int) -> bool:
@@ -321,18 +333,22 @@ class Switch(Router):
                 return vni, cfg
         return None, None
 
-    def _vxlan_egress(self, frame, vlan) -> None:
-        """Tunnel a bridged frame to the remote VTEPs that share its VNI (ingress replication)."""
+    def _vxlan_egress(self, frame, vlan, routed=False) -> None:
+        """Tunnel a bridged frame to the remote VTEPs that share its VNI (ingress replication).
+
+        *routed* marks a frame the local anycast gateway is routing into the VNI (its source is
+        the shared gateway MAC): skip the EVPN host-learning / ARP-suppression so we do not learn
+        the gateway MAC as a host or answer our own request -- just replicate it to the peers."""
         vni, cfg = self._vni_for_vlan(vlan)
         if cfg is None or self.vtep_src is None:
             return
-        if self.evpn:
+        if self.evpn and not routed:
             self._evpn_local_learn(vni, frame, cfg)
             if self._evpn_arp_suppress(frame, vlan, vni):
                 return                                 # answered locally from the EVPN table
         learned = None if frame.dst.is_broadcast or frame.dst.is_multicast \
             else self.vxlan_remote.get((vni, frame.dst))
-        peers = [learned] if learned is not None else list(cfg.get("peers", []))
+        peers = [learned] if learned is not None else self._bum_peers(vni, cfg)
         if not peers:
             return
         from ..packets import PROTO_UDP, VXLAN_PORT, IPv4Packet, UdpDatagram, VxlanPacket
@@ -363,6 +379,7 @@ class Switch(Router):
         if prev == ip and (vni, frame.src) in self.evpn_local:
             return                                     # already advertised, nothing new
         self.evpn_local[(vni, frame.src)] = ip
+        self.evpn_fabric_sync()                            # keep type-3/type-5 routes current
         for peer_ip in cfg.get("peers", []):
             peer = self._peer_vtep(peer_ip)
             if peer is not None:
@@ -372,6 +389,12 @@ class Switch(Router):
         self.vxlan_remote[(vni, mac)] = from_vtep      # control-plane MAC reachability (no flooding)
         if ip is not None:
             self.evpn_arp[(vni, ip)] = mac
+            # Anycast gateway: feed the remote host into the SVI's ARP cache so routing into the
+            # VNI resolves it from the control plane instead of flooding an ARP across the overlay.
+            cfg = self.vxlan.get(vni)
+            svi = self.svi_for_vlan(cfg.get("vlan")) if cfg else None
+            if svi is not None and svi.vlan in self.anycast_gw:
+                self.arp.learn(ip, mac, svi, self.engine.now)
 
     def _evpn_arp_suppress(self, frame, vlan, vni) -> bool:
         """Answer an ARP request locally from the EVPN table instead of flooding the overlay."""
@@ -385,6 +408,61 @@ class Switch(Router):
         reply = ArpPacket("reply", mac, arp.target_ip, arp.sender_mac, arp.sender_ip)
         self._flood_local(EthernetFrame(mac, frame.src, ETH_ARP, reply), vlan)
         return True
+
+    # -- EVPN type-3 (inclusive multicast) and type-5 (IP prefix) ---------------------------
+    def _bum_peers(self, vni, cfg):
+        """BUM replication target set: static peers plus the type-3 (IMET) learned members."""
+        peers = set(cfg.get("peers", [])) | set(self.evpn_imet.get(vni, set()))
+        return list(peers)
+
+    def evpn_fabric_sync(self) -> None:
+        """Advertise our type-3 (per-VNI membership) and type-5 (anycast-gateway subnets)
+        routes to every peer VTEP, and pull theirs in.  Computed like the type-2 distribution:
+        pushed directly between VTEPs rather than carried in real BGP l2vpn-evpn updates."""
+        if not (self.evpn and self.vtep_src is not None):
+            return
+        peers = {p for cfg in self.vxlan.values() for p in cfg.get("peers", [])}
+        for peer_ip in peers:
+            peer = self._peer_vtep(peer_ip)
+            if peer is None:
+                continue
+            for vni in self.vxlan:                         # type-3 IMET: tell the peer we are in this VNI
+                peer._evpn_imet_learn(vni, self.vtep_src)
+                self._evpn_imet_learn(vni, peer_ip)
+            for addr in self.anycast_gw.values():          # type-5: our gateway subnet lives behind us
+                from ..addresses import IPv4Interface
+                prefix = str(IPv4Interface(addr).network)
+                peer._evpn_type5_learn(prefix, self.vtep_src)
+
+    def _evpn_imet_learn(self, vni, vtep_ip) -> None:
+        if vtep_ip != self.vtep_src:
+            self.evpn_imet.setdefault(vni, set()).add(vtep_ip)
+
+    def _evpn_type5_learn(self, prefix, vtep_ip) -> None:
+        if vtep_ip != self.vtep_src:
+            self.evpn_type5[prefix] = vtep_ip
+
+    def _apply_anycast_gw(self) -> None:
+        """Bring up a distributed anycast-gateway SVI (shared IP + MAC) for each mapped VLAN."""
+        if not self.anycast_gw:
+            return
+        from ..addresses import IPv4Interface, MacAddress
+        self.ip_routing = True
+        mac = MacAddress.parse(self.anycast_mac)
+        for vlan, addr in self.anycast_gw.items():
+            self.add_vlan(vlan)
+            svi = self.add_svi(vlan)
+            svi.ip = IPv4Interface(addr)
+            svi.mac = mac
+            svi.admin_up = True
+
+    def set_anycast_gw(self, vlan: int, addr: str | None) -> None:
+        """Panel/CLI helper: map (or clear) a distributed anycast gateway on *vlan*."""
+        if addr:
+            self.anycast_gw[int(vlan)] = addr
+            self._apply_anycast_gw()
+        else:
+            self.anycast_gw.pop(int(vlan), None)
 
     def _vxlan_receive(self, pkt, port) -> None:
         """Decapsulate a VXLAN packet and inject the inner frame into the local segment."""
@@ -547,6 +625,9 @@ class Switch(Router):
                 cfg["vtep_src"] = str(self.vtep_src)
             if self.evpn:
                 cfg["evpn"] = True
+        if self.anycast_gw:
+            cfg["anycast_gw"] = {str(v): a for v, a in self.anycast_gw.items()}
+            cfg["anycast_mac"] = self.anycast_mac
         from ..security import l2attack
         l2attack.to_config(self, cfg)
         return cfg
@@ -571,9 +652,14 @@ class Switch(Router):
         self.vxlan_remote = {}
         self.evpn_local = {}
         self.evpn_arp = {}
+        self.evpn_imet = {}
+        self.evpn_type5 = {}
+        self.anycast_gw = {int(v): a for v, a in cfg.get("anycast_gw", {}).items()}
+        self.anycast_mac = cfg.get("anycast_mac", self.anycast_mac)
         from ..security import l2attack
         l2attack.apply_config(self, cfg)
         super().apply_config(cfg)
+        self._apply_anycast_gw()
 
     def clear_mac_table(self) -> None:
         self.mac_table.clear()

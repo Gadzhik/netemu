@@ -31,6 +31,18 @@ Flood-and-learn floods broadcast across the whole overlay, and MACs are learned 
 What it gives you in NetEmu:
 - **MAC/IP advertisement** (like EVPN type-2): on learning a local MAC and its IP (from ARP), a VTEP immediately tells its peers. Their remote-MAC tables fill without flooding -- unicast to a remote host goes straight to the right VTEP.
 - **ARP suppression**: if a VTEP already knows the requested host's IP, it answers the ARP request locally, so the request is not flooded across the overlay. This noticeably cuts broadcast noise in large L2 domains.
+- **Inclusive multicast (type-3)**: each VTEP advertises which VNIs it participates in, so broadcast/unknown-unicast/multicast (BUM) traffic is replicated only to the peers that actually joined that VNI, rather than to a static peer list.
+- **IP prefix routes (type-5)**: a VTEP advertises the subnets behind it (its anycast-gateway networks). Peers learn which VTEP owns which prefix.
+
+The panel's **EVPN routes** table shows the live type-3 (BUM membership) and type-5 (IP prefix) routes.
+
+## Distributed anycast gateway (routing between VNIs)
+
+With EVPN you can give every leaf the *same* gateway IP and MAC for a subnet -- a **distributed anycast gateway**. A host's default gateway is then always the local VTEP, so inter-subnet traffic is routed at the ingress leaf and carried over the overlay (IRB -- integrated routing and bridging). This is how you route *between* different VNIs across the fabric.
+
+In the panel's **Distributed anycast gateway** row, set the shared gateway MAC (default `0000.0c9f.f001`, identical on every leaf) and add, per VLAN, the gateway address (e.g. VLAN 10 -> `192.168.10.1/24`). Configure the same mapping on every leaf. The panel creates an SVI with that address and the anycast MAC, turns on `ip routing`, and keeps the interface up over the underlay even where the VNI has no local member port.
+
+A host in VNI-A on one leaf can now reach a host in VNI-B on another leaf: the ingress leaf answers the host's gateway ARP locally, routes the packet into VNI-B, resolves the remote host from the EVPN table (no overlay ARP flood), and encapsulates it straight to the VTEP that owns it.
 
 ## Cisco commands (NX-OS style)
 
@@ -59,7 +71,7 @@ end
 
 ## Model limitations
 
-- EVPN is modelled in a simplified way: MAC/IP advertisements pass between VTEPs directly (computed, like STP), not as real BGP updates in the l2vpn evpn family. Type-3/type-5 routes, the distributed anycast gateway and routing between different VNIs are not implemented.
+- EVPN is modelled in a simplified way: the type-2 (MAC/IP), type-3 (inclusive multicast) and type-5 (IP prefix) routes pass between VTEPs directly (computed, like STP), not as real BGP updates in the l2vpn evpn family. There is no route-target/route-distinguisher machinery, no separate L3 VNI, and no TI-LFA/fast reroute.
+- The distributed anycast gateway and inter-VNI routing are configured from the panel (the vendor-neutral config surface, like the rest of VXLAN); there is no NX-OS `fabric forwarding` CLI for it yet.
 - The VTEP lives on a switch (as in real life, on an L3 switch). It can be configured from the panel or the CLI; both edit the same model.
 - The VXLAN header carries the VNI and the inner frame; the UDP port is 4789; extra fields (flags, reserved bits) are not modelled.
-- Routing between different VNIs (an overlay L3 gateway) is not implemented -- VXLAN here stretches a single L2 segment.

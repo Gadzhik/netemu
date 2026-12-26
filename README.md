@@ -29,6 +29,25 @@ Linux and macOS come from the same `netemu.spec` (GitHub Actions builds all thre
 
 ## Features
 
+- **New in 0.24** (VXLAN EVPN type-3/type-5 + distributed anycast gateway): the EVPN control plane now also
+  carries **type-3** (inclusive multicast, so BUM traffic reaches only the VTEPs that joined a VNI) and
+  **type-5** (IP-prefix) routes, shown in the VXLAN panel. A **distributed anycast gateway** — the same
+  gateway IP and MAC on every leaf — lets each leaf route locally, so hosts in **different VNIs route to each
+  other across the fabric** (IRB).
+- **New in 0.23** (QoS traffic shaping): a traffic class can now **shape** as well as police — `shape average
+  <bps>` buffers packets and releases them at the rate instead of dropping them. The QoS-queues panel shows a
+  live shaper-queue gauge that fills on a burst and drains at the shaped rate.
+- **New in 0.22** (BFD echo mode + authentication, and a BFD lab): BFD sessions can run **echo mode** (the peer
+  loops echo packets back) and **authentication** (md5/sha1/simple with a shared key) — a key mismatch drops
+  the session. A new ready-made lab (42) has you bring up an authenticated BFD session.
+- **New in 0.21** (real BFD control packets): when both ends run **BFD**, the routers now exchange real BFD
+  control packets (UDP 3784) and run the Down → Init → Up state machine; a session drops when the detection
+  timer misses `multiplier` packets. You can watch the packets in simulation mode, and a saved capture decodes
+  as BFD in Wireshark. Single-ended setups still fall back to the computed check.
+- **New in 0.20** (SD-WAN / SRv6 / BFD CLI on the firewalls): the SD-WAN, SRv6 and BFD configuration now has a
+  native dialect on **Cisco ASA** (IOS-style, in `show running-config`) and **FortiGate** (FortiOS
+  `config`/`edit`/`set` tables) as well — so every router, switch **and firewall** vendor configures it in its
+  own command style.
 - **New in 0.19** (SD-WAN / SRv6 / BFD CLI on every vendor): the SD-WAN, SRv6 and BFD configuration that was
   Cisco-only now has a native dialect on **Huawei, Juniper, Extreme and MikroTik** too — the same features,
   each in that vendor's own command style, with its own `display` / `show` / `print` / export. VRRP can track
@@ -325,9 +344,15 @@ of the License, or (at your option) any later version. It is distributed WITHOUT
 
 - HSRP and CME are Cisco technologies and exist on Cisco only, as on real equipment; VRRP is available everywhere.
 - MPLS L3VPN and RSVP-TE are configured on Cisco; RSVP signalling is computed hop by hop, not sent as packets.
-- SD-WAN, SRv6 and BFD are configured from every vendor's native CLI or the **SD-WAN and SRv6** panel; SRv6
+- SD-WAN, SRv6 and BFD are configured from every router, switch and firewall vendor's native CLI or the
+  **SD-WAN and SRv6** panel; SRv6
   segments are computed rather than advertised by a routing protocol, SD-WAN is policy-based path selection,
-  and BFD liveness is computed from interface state rather than exchanged as control packets.
+  and BFD exchanges real control packets when both ends run it (falling back to a computed check otherwise).
+  BFD echo mode and authentication are Cisco-CLI only and the key is compared verbatim (no real digest).
+- VXLAN EVPN is a computed control plane (type-2 MAC/IP, type-3 inclusive-multicast, type-5 IP-prefix) with a
+  distributed anycast gateway for inter-VNI routing, configured from the VXLAN panel — not real BGP l2vpn-evpn.
+- QoS classes can police or shape (shaping buffers and re-sends with a finite buffer); shaping has a Cisco
+  `shape average` CLI and a live queue gauge in the QoS panel.
 - The packet analyzer serializes the simulated headers; payloads of application protocols are synthetic.
 - STP is computed per switch domain without max-age timers.
 - A DDoS attack is an aggregated flow (one probe packet per simulated second carries its rate); router

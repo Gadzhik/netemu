@@ -65,6 +65,45 @@ def test_policer_drops_above_rate():
     assert apply(r, pol, pkt, port, "in") is not None
 
 
+def test_shaper_buffers_instead_of_dropping():
+    from netemu.core.security.qos import shaper_backlog
+    t = Topology()
+    r = t.add_device("cisco-2911")
+    pol = QosPolicy("P", [QosClass("class-default", {"any": True}, shape_bps=64000)])
+    port = r.get_port("gi0/0")
+    pkt = IPv4Packet(IPv4Address("10.0.0.1"), IPv4Address("10.0.0.2"), 64, IcmpPacket(8, 0, 1, 1, 500))
+    held = sum(apply(r, pol, pkt, port, "out") is None for _ in range(6))         # a tight burst
+    c = pol.classes[0]
+    assert held >= 1 and c.shaped >= 1 and c.dropped == 0                         # buffered, not dropped
+    assert shaper_backlog(r, port.name, "out", "P", "class-default", 64000, t.engine.now) > 0
+    t.engine.run(max_time=4000)                                                   # queue drains at the rate
+    assert shaper_backlog(r, port.name, "out", "P", "class-default", 64000, t.engine.now) == 0
+
+
+def test_shaper_tail_drops_when_buffer_full():
+    t = Topology()
+    r = t.add_device("cisco-2911")
+    pol = QosPolicy("P", [QosClass("class-default", {"any": True}, shape_bps=64000)])
+    port = r.get_port("gi0/0")
+    pkt = IPv4Packet(IPv4Address("10.0.0.1"), IPv4Address("10.0.0.2"), 64, IcmpPacket(8, 0, 1, 1, 500))
+    for _ in range(400):
+        apply(r, pol, pkt, port, "out")
+    c = pol.classes[0]
+    assert c.shaped > 0 and c.dropped > 0                                         # finite buffer: some tail-dropped
+
+
+def test_shape_cli_round_trips():
+    t = Topology()
+    r = t.add_device("cisco-2911")
+    cfg = ("enable\nconfigure terminal\npolicy-map SHAPE\nclass class-default\nshape average 64000\nend")
+    assert "Invalid" not in run_all(r.create_cli(), cfg)
+    assert r.qos["SHAPE"].classes[0].shape_bps == 64000
+    assert "shape average 64000" in run_all(r.create_cli(), "enable\nshow running-config")
+    r2 = topology_from_dict(topology_to_dict(t))
+    r2dev = next(iter(r2.devices.values()))
+    assert r2dev.qos["SHAPE"].classes[0].shape_bps == 64000
+
+
 def _lan(t, r, pin, pout):
     a, b = t.add_device("pc"), t.add_device("server")
     t.connect(a.nic, r.get_port(pin))

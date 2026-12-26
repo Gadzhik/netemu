@@ -1,9 +1,11 @@
-"""Ready-made SRv6 and SD-WAN labs (40-41).  Imported by make_labs.py.
+"""Ready-made SRv6, SD-WAN and BFD labs (40-42).  Imported by make_labs.py.
 
 40. SRv6 -- steer traffic to the data centre through an explicit segment list
     (R1 -> via R2 -> via R3), even though plain IPv6 routing already reaches it.
 41. SD-WAN -- prefer the MPLS uplink for the data centre and fail over to the
     Internet uplink when the primary breaches its SLA (BFD watches the neighbour).
+42. BFD -- bring up an authenticated BFD session (both ends, matching key) so
+    real control packets flow and the session reaches Up.
 """
 from __future__ import annotations
 
@@ -169,7 +171,50 @@ end"""}
         "Internet-путь (10.0.13.2). BFD ускоряет обнаружение отказа соседа."
 
 
-LABS = [srv6_lab, sdwan_lab]
+# ------------------------------------------------------------------------------------ 42. BFD
+def bfd_lab():
+    t = Topology()
+    r1 = t.add_device("cisco-2911", "R1", 180, 220)
+    sw = t.add_device("cisco-2960", "SW1", 420, 220)
+    r2 = t.add_device("cisco-2911", "R2", 660, 220)
+    t.connect(r1.get_port("gi0/0"), sw.get_port("Fa0/1"))
+    t.connect(r2.get_port("gi0/0"), sw.get_port("Fa0/2"))
+    _cli(r1, """enable
+configure terminal
+interface gi0/0
+ip address 10.0.12.1 255.255.255.0
+no shutdown
+end""")
+    # R2 already runs an AUTHENTICATED BFD session and is waiting for R1 to answer with
+    # the matching key.  Until then its session to R1 stays down.
+    _cli(r2, """enable
+configure terminal
+interface gi0/0
+ip address 10.0.12.2 255.255.255.0
+no shutdown
+exit
+bfd neighbor 10.0.12.1 authentication md5 key netemu123 key-id 1
+end""")
+    text = """**BFD с аутентификацией.** R1 и R2 соединены через коммутатор SW1 в сети `10.0.12.0/24`. Между ними должна подниматься сессия **BFD** — быстрый детектор отказа соседа, который работает, даже когда коммутатор держит локальный порт поднятым при отказе дальнего конца.
+
+R2 уже настроен: у него есть BFD-сосед `10.0.12.1` с аутентификацией (MD5, ключ `netemu123`, key-id 1). Но сессия не поднимается — R1 ещё ничего не отвечает. BFD требует настройки на **обоих** концах, а ключи аутентификации должны совпадать.
+
+1. На **R1** создайте BFD-соседа к `10.0.12.2` с тем же ключом: `bfd neighbor 10.0.12.2 authentication md5 key netemu123 key-id 1`.
+2. Убедитесь, что пошли настоящие управляющие пакеты BFD (UDP 3784) и сессия прошла путь Down → Init → Up: `show bfd neighbors` должен показать состояние `Up`.
+3. По желанию включите эхо-режим (`bfd neighbor 10.0.12.2 echo`) — пакеты заворачиваются через плоскость данных соседа и видны в режиме симуляции.
+
+Что произойдёт, если ключ на R1 не совпадёт с ключом на R2?"""
+    checks = "bfd R1 10.0.12.2 | Аутентифицированная сессия BFD с R2 поднялась (Up)"
+    script = {"R1": """enable
+configure terminal
+bfd neighbor 10.0.12.2 authentication md5 key netemu123 key-id 1
+end"""}
+    return t, "42-bfd", "BFD: аутентифицированная сессия", text, checks, script, \
+        "BFD настраивается на обоих концах; ключи аутентификации (MD5 netemu123/key-id 1) должны совпадать, " \
+        "иначе пакеты отбрасываются и сессия не поднимается."
+
+
+LABS = [srv6_lab, sdwan_lab, bfd_lab]
 
 EN = {
     "40-srv6": {"title": "SRv6: segment routing", "text": """**SRv6 (Segment Routing over IPv6).** Three routers form a line: R1 -- R2 -- R3. The data centre behind R3 is `2001:db8:dead::9`. Plain IPv6 routing already works -- a ping to the data centre succeeds directly. The task is to force traffic to the data centre through an explicit segment list: first via R2, then via R3.
@@ -192,4 +237,14 @@ How does SRv6 encapsulation differ from ordinary routing when the packet already
 How does SLA-based path selection differ from an ordinary route metric?""",
                  "checks": ["R1 prefers MPLS and fails over to the backup on an SLA breach",
                             "R1 reaches the data centre over SD-WAN"]},
+    "42-bfd": {"title": "BFD: an authenticated session", "text": """**BFD with authentication.** R1 and R2 are joined through switch SW1 on `10.0.12.0/24`. A **BFD** session should come up between them — the fast neighbour-failure detector that works even when the switch keeps the local port up after the far end fails.
+
+R2 is already configured: it has a BFD neighbour `10.0.12.1` with authentication (MD5, key `netemu123`, key-id 1). But the session will not come up — R1 is not answering yet. BFD must be configured on **both** ends, and the authentication keys must match.
+
+1. On **R1** create a BFD neighbour to `10.0.12.2` with the same key: `bfd neighbor 10.0.12.2 authentication md5 key netemu123 key-id 1`.
+2. Confirm that real BFD control packets (UDP 3784) now flow and the session walked Down -> Init -> Up: `show bfd neighbors` should show state `Up`.
+3. Optionally turn on echo mode (`bfd neighbor 10.0.12.2 echo`) -- the packets loop through the peer's data plane and are visible in simulation mode.
+
+What happens if R1's key does not match R2's?""",
+               "checks": ["The authenticated BFD session to R2 came up (Up)"]},
 }

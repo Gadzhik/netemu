@@ -1,9 +1,12 @@
-"""QoS: classification, DSCP marking and policing (Cisco MQC / Huawei traffic policy).
+"""QoS: classification, DSCP marking, policing and shaping (Cisco MQC / Huawei traffic policy).
 
 A policy is an ordered list of classes; the first class whose match fits the packet applies
-its actions: set the DSCP value and/or police to a rate (bits per second, token bucket with a
-quarter-second burst) — packets above the rate are dropped.  The default class matches
-everything else.  Per-class counters back ``show policy-map interface``."""
+its actions: set the DSCP value, police to a rate (token bucket with a quarter-second burst —
+packets above the rate are dropped), or shape to a rate (a leaky bucket that buffers packets
+and releases them at the rate, re-sending them from the engine after a delay instead of
+dropping, up to a finite buffer).  The default class matches everything else.  Per-class
+counters (matched / dropped / bytes / shaped) back ``show policy-map interface`` and the
+QoS-queues panel's live queue gauge."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
@@ -31,9 +34,11 @@ class QosClass:
     match: dict = field(default_factory=dict)       # {"acl": name} | {"protocol": "icmp"} | {"dscp": 46} | {"any": True}
     set_dscp: int | None = None
     police_bps: int | None = None
+    shape_bps: int | None = None                    # shaping: buffer + release at this rate (no drop until the buffer fills)
     matched: int = 0
     dropped: int = 0
     bytes: int = 0
+    shaped: int = 0                                 # packets delayed by the shaper
 
     def fits(self, dev, pkt) -> bool:
         m = self.match
@@ -65,12 +70,13 @@ class QosPolicy:
 
     def to_dict(self) -> dict:
         return {"name": self.name, "classes": [{"name": c.name, "match": dict(c.match), "set_dscp": c.set_dscp,
-                                                "police_bps": c.police_bps} for c in self.classes]}
+                                                "police_bps": c.police_bps, "shape_bps": c.shape_bps}
+                                               for c in self.classes]}
 
     @classmethod
     def from_dict(cls, d: dict) -> "QosPolicy":
-        return cls(d["name"], [QosClass(c["name"], dict(c.get("match", {})), c.get("set_dscp"), c.get("police_bps"))
-                               for c in d.get("classes", [])])
+        return cls(d["name"], [QosClass(c["name"], dict(c.get("match", {})), c.get("set_dscp"), c.get("police_bps"),
+                                        c.get("shape_bps")) for c in d.get("classes", [])])
 
 
 def parse_rate(text: str) -> int:
@@ -92,8 +98,25 @@ def packet_size(pkt) -> int:
     return 20 + 8 + (size if isinstance(size, int) else 40)
 
 
+SHAPE_MAX_BUFFER_MS = 500.0                           # finite shaper buffer: beyond this, tail-drop
+
+
+def _shaper_key(port, direction, policy, cname):
+    return (port.name, direction, policy, cname)
+
+
+def shaper_backlog(dev, port_name, direction, policy, cname, rate_bps, now) -> int:
+    """Current shaper backlog in bytes (for the panel's live queue gauge)."""
+    st = dev.__dict__.get("_qos_shapers", {}).get((port_name, direction, policy, cname))
+    if not st or not rate_bps:
+        return 0
+    backlog_ms = max(0.0, st.get("next_free", now) - now)
+    return int(backlog_ms / 1000.0 * rate_bps / 8)
+
+
 def apply(dev, policy: QosPolicy, pkt, port, direction: str):
-    """Run *pkt* through *policy*; returns the (possibly re-marked) packet or None when policed."""
+    """Run *pkt* through *policy*; returns the (possibly re-marked) packet, or None when the
+    packet is policed (dropped) or shaped (buffered and re-sent later from the engine)."""
     buckets = dev.__dict__.setdefault("_qos_buckets", {})
     now = dev.engine.now
     for c in policy.classes:
@@ -116,7 +139,37 @@ def apply(dev, policy: QosPolicy, pkt, port, direction: str):
                 c.dropped += 1
                 return None
             buckets[key] = (tokens - size, now)
+        elif c.shape_bps and getattr(pkt, "flood", None) is not None:
+            if pkt.flood.bps > c.shape_bps:               # an aggregate flood cannot be buffered: cap it
+                c.shaped += 1
+                pkt = replace(pkt, flood=pkt.flood.capped_bps(c.shape_bps))
+        elif c.shape_bps:
+            held = _shape(dev, _shaper_key(port, direction, policy.name, c.name), size, now, c.shape_bps)
+            if held is None:                              # buffer full -> tail drop
+                c.dropped += 1
+                return None
+            if held > 0:                                  # buffer the packet and re-send it after the delay
+                c.shaped += 1
+                if c.set_dscp is not None:
+                    pkt = replace(pkt, dscp=c.set_dscp)
+                dev.engine.schedule(held, dev.send_ip, pkt, None)
+                return None
         if c.set_dscp is not None:
             pkt = replace(pkt, dscp=c.set_dscp)
         return pkt
     return pkt
+
+
+def _shape(dev, key, size, now, rate_bps) -> "float | None":
+    """Leaky-bucket shaper: returns the ms to hold this packet (0 = send now),
+    or None when the finite buffer is full and the packet must be dropped."""
+    shapers = dev.__dict__.setdefault("_qos_shapers", {})
+    st = shapers.get(key)
+    next_free = st["next_free"] if st else now
+    ready = max(now, next_free)
+    delay = ready - now
+    if delay > SHAPE_MAX_BUFFER_MS:
+        return None
+    tx_ms = size * 8 / rate_bps * 1000.0                 # time to serialise this packet at the shaped rate
+    shapers[key] = {"next_free": ready + tx_ms}
+    return delay

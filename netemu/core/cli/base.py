@@ -472,6 +472,8 @@ def qos_policy_class(device, pname, cname, attr=None, value=None, negate=False):
         c.set_dscp = None if negate else parse_dscp(value)
     elif attr == "police":
         c.police_bps = None if negate else int(value)
+    elif attr == "shape":
+        c.shape_bps = None if negate else int(value)
     return None
 
 
@@ -489,6 +491,9 @@ def qos_stats(device, port, direction):
         if c.police_bps:
             out.append(f"     police:\n         cir {c.police_bps} bps\n       conformed {c.matched - c.dropped} packets; "
                        f"exceeded {c.dropped} packets; actions: drop")
+        if c.shape_bps:
+            out.append(f"     shape (average):\n         cir {c.shape_bps} bps\n       {c.shaped} packets delayed; "
+                       f"{c.dropped} packets dropped (buffer full)")
         out.append("")
     return out
 
@@ -665,6 +670,8 @@ def bfd_neighbor_set(device, ip, tx=None, rx=None, mult=None, negate=False):
     device.bfd[str(a)] = {"min_tx": int(tx) if tx else 300,
                           "min_rx": int(rx) if rx else 300,
                           "multiplier": int(mult) if mult else 3}
+    if getattr(device, "bfd_proto", None) is not None:
+        device.bfd_proto._arm()
     return None
 
 

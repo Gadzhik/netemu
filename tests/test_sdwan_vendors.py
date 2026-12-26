@@ -80,6 +80,33 @@ CASES = [
         "/routing bfd session add peer-address=10.0.12.2 min-tx-interval=300 min-rx-interval=300 multiplier=3",
     ], "/export",
         ["/routing srv6", "/routing sdwan policy", "add peer-address=10.0.12.2"]),
+
+    ("cisco-asa5506", [
+        "enable", "configure terminal",
+        "segment-routing srv6 locator 2001:db8:aaaa::/48",
+        "segment-routing srv6 policy TO_DC destination 2001:db8:dead::/64",
+        "segment-routing srv6 policy TO_DC segment-list 2001:db8:aaaa::2 2001:db8:aaaa::3",
+        "sdwan policy DC match 10.9.9.0/24",
+        "sdwan policy DC path 10.0.12.2 transport MPLS",
+        "sdwan policy DC path 10.0.13.2 sla loss 2 latency 150",
+        "bfd neighbor 10.0.12.2 interval 300 min_rx 300 multiplier 3",
+        "exit",
+    ], "show running-config",
+        ["segment-routing srv6 locator", "sdwan policy DC", "bfd neighbor 10.0.12.2"]),
+
+    ("fortigate-60f", [
+        "config router srv6", "set locator 2001:db8:aaaa::/48", "end",
+        "config router srv6-policy", 'edit "TO_DC"', "set destination 2001:db8:dead::/64",
+        'set segment-list "2001:db8:aaaa::2 2001:db8:aaaa::3"', "next", "end",
+        "config system sdwan-policy", 'edit "DC"', "set match 10.9.9.0/24", "next", "end",
+        "config system sdwan-path", 'edit "1"', 'set policy "DC"', "set nexthop 10.0.12.2",
+        "set transport MPLS", "next",
+        'edit "2"', 'set policy "DC"', "set nexthop 10.0.13.2", "set sla-loss 2", "set sla-latency 150",
+        "next", "end",
+        "config router bfd-neighbor", 'edit "10.0.12.2"', "set min-tx 300", "set min-rx 300",
+        "set multiplier 3", "next", "end",
+    ], "show",
+        ["set locator 2001:db8:aaaa::/48", "config system sdwan-policy", 'edit "10.0.12.2"']),
 ]
 
 

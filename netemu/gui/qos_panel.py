@@ -35,9 +35,10 @@ class QosPanel(QWidget):
         self.dev.currentIndexChanged.connect(self._refresh_table)
         row.addWidget(self.dev, 1)
         lay.addLayout(row)
-        self.table = QTableWidget(0, 7)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels([tr("Интерфейс"), tr("Направление"), tr("Политика"),
-                                              tr("Класс трафика"), tr("Пропущено"), tr("Отброшено"), tr("Потери")])
+                                              tr("Класс трафика"), tr("Пропущено"), tr("Отброшено"), tr("Потери"),
+                                              tr("Очередь шейпера")])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -114,9 +115,30 @@ class QosPanel(QWidget):
             colour = "#e53935" if loss > 0.25 else "#fb8c00" if loss > 0.02 else "#43a047"
             bar.setStyleSheet(f"QProgressBar::chunk {{ background: {colour}; }}")
             self.table.setCellWidget(r, 6, bar)
+            self.table.setCellWidget(r, 7, self._queue_cell(dev, iface, direction, pname, c))
         if not rows:
             self.table.setRowCount(1)
             item = QTableWidgetItem(tr("Нет настроенных QoS-политик на интерфейсах этого устройства."))
             item.setForeground(QColor("#9e9e9e"))
             self.table.setItem(0, 0, item)
-            self.table.setSpan(0, 0, 1, 7)
+            self.table.setSpan(0, 0, 1, 8)
+
+    def _queue_cell(self, dev, iface, direction, pname, c):
+        """Live shaper-queue gauge: fills as packets buffer and drains at the shaped rate."""
+        rate = getattr(c, "shape_bps", None)
+        if not rate:
+            item = QLabel("—")
+            item.setStyleSheet("color: #9e9e9e;")
+            return item
+        from ..core.security.qos import SHAPE_MAX_BUFFER_MS, shaper_backlog
+        now = self.topo.engine.now
+        backlog = shaper_backlog(dev, iface, direction, pname, c.name, rate, now)
+        cap = max(1, int(SHAPE_MAX_BUFFER_MS / 1000.0 * rate / 8))
+        bar = QProgressBar()
+        bar.setRange(0, 100)
+        bar.setValue(int(round(min(1.0, backlog / cap) * 100)))
+        bar.setFormat(f"{_human_bytes(backlog)}  ({getattr(c, 'shaped', 0)} shaped)")
+        fill = backlog / cap
+        colour = "#e53935" if fill > 0.8 else "#fb8c00" if fill > 0.3 else "#1e88e5"
+        bar.setStyleSheet(f"QProgressBar::chunk {{ background: {colour}; }}")
+        return bar

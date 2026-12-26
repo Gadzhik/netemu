@@ -12,6 +12,7 @@ import time
 
 from .packets import (ETH_ARP, ETH_IPV4, ArpPacket, EthernetFrame, IcmpPacket, IgmpPacket, IPv4Packet, OspfPacket,
                       TcpSegment, UdpDatagram, VxlanPacket)
+from .routing.bfd import BfdPacket
 
 ETHERTYPES = {ETH_IPV4: 0x0800, ETH_ARP: 0x0806, "IPv6": 0x86DD, "MPLS": 0x8847, "EAPOL": 0x888E, "LACP": 0x8809}
 LOCAL_ETHERTYPE = 0x88B5            # IEEE "local experimental" for the rest
@@ -57,6 +58,18 @@ def _l4(pkt) -> tuple[int, bytes]:
         if isinstance(p.data, VxlanPacket):                       # real VXLAN: 8-byte header + inner frame
             vh = struct.pack("!I", 0x08000000) + struct.pack("!I", (int(p.data.vni) & 0xFFFFFF) << 8)
             data = vh + (frame_bytes(p.data.frame) if p.data.frame is not None else b"")
+        elif isinstance(p.data, BfdPacket):                       # real BFD control packet (RFC 5880)
+            b = p.data
+            st = {"AdminDown": 0, "Down": 1, "Init": 2, "Up": 3}.get(b.state, 1)
+            auth_sec = b""
+            if b.auth:                                            # append a Simple Password auth section
+                atype, keyid, key = b.auth
+                kb = key.encode("ascii", "replace")[:16]
+                auth_sec = struct.pack("!BBB", 1, 3 + len(kb), keyid & 0xFF) + kb
+            flags = (st << 6) | (0x04 if b.auth else 0)           # A bit (RFC 5880) when authenticated
+            data = struct.pack("!BBBBIIIII", (1 << 5) | (b.diag & 0x1F), flags, b.mult & 0xFF,
+                               24 + len(auth_sec), b.my_disc & 0xFFFFFFFF, b.your_disc & 0xFFFFFFFF,
+                               (b.min_tx * 1000) & 0xFFFFFFFF, (b.min_rx * 1000) & 0xFFFFFFFF, 0) + auth_sec
         else:
             data = _text(p.data)
         return 17, struct.pack("!HHHH", p.sport & 0xFFFF, p.dport & 0xFFFF, 8 + len(data), 0) + data

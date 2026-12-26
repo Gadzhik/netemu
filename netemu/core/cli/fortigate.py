@@ -12,10 +12,16 @@ import shlex
 from ipaddress import IPv4Address, IPv4Network
 
 from ..addresses import make_interface, mask_to_prefix
+from . import base as _base
 from .base import CliSession, make_ping
 
 TABLES = ("system global", "system interface", "router static", "firewall address", "firewall policy",
           "ips sensor", "firewall DoS-policy")
+# SRv6 / SD-WAN / BFD.  These do not live in the ``forti`` tables: they route straight to the
+# vendor-neutral device state (``srv6_locator`` / ``srv6_policies`` / ``sdwan`` / ``bfd``), which
+# already round-trips through persistence, so ``show`` regenerates them from that state.
+OVERLAY_TABLES = ("router srv6", "router srv6-policy", "system sdwan-policy", "system sdwan-path",
+                  "router bfd-neighbor")
 SERVICES = {"ALL": "any", "HTTP": "http", "HTTPS": "https", "SSH": "ssh", "DNS": "dns", "PING": "icmp",
             "ALL_ICMP": "icmp", "TELNET": "telnet"}
 
@@ -54,6 +60,8 @@ class FortiSession(CliSession):
         cmd, args = w[0], w[1:]
         if self.table is None:
             return self._top(cmd, args, line)
+        if self.table in OVERLAY_TABLES:
+            return self._overlay(cmd, args)
         if self.entry is None and self.table != "system global":
             return self._in_table(cmd, args)
         return self._in_entry(cmd, args)
@@ -102,6 +110,10 @@ class FortiSession(CliSession):
             self._sync()
         if cmd == "config":
             path = " ".join(args)
+            if path in OVERLAY_TABLES:
+                self.table = path
+                self.entry, self.work = None, ({} if path == "router srv6" else None)
+                return None
             if path not in TABLES:
                 return self._fail(f"command parse error before '{args[-1] if args else ''}'")
             self.table = path
@@ -217,6 +229,184 @@ class FortiSession(CliSession):
         self.entry, self.work = None, None
         self._apply()
 
+    # -- SRv6 / SD-WAN / BFD overlay (routed to the vendor-neutral device state) -------------------
+    def _overlay(self, cmd, args):
+        path = self.table
+        if path == "router srv6":                       # direct set-level table (no edit)
+            if cmd == "set" and args and args[0] == "locator" and len(args) > 1:
+                return self._failif(_base.srv6_locator_set(self.device, args[1]))
+            if cmd == "unset" and args and args[0] == "locator":
+                _base.srv6_locator_set(self.device, None, negate=True)
+                return None
+            if cmd in ("end", "abort"):
+                self.table, self.work = None, None
+                return None
+            if cmd == "show":
+                return self._show_overlay(path)
+            return self._fail()
+        if self.entry is None:                          # edit-based overlay tables
+            if cmd == "edit" and args:
+                self.entry, self.work = args[0].strip('"'), {}
+                return None
+            if cmd == "delete" and args:
+                self._overlay_delete(path, args[0].strip('"'))
+                return None
+            if cmd in ("end", "abort"):
+                self.table = None
+                return None
+            if cmd == "show":
+                return self._show_overlay(path)
+            return self._fail()
+        if cmd == "set" and args:
+            self.work[args[0]] = args[1:] if len(args[1:]) != 1 else args[1]
+            return None
+        if cmd == "unset" and args:
+            self.work.pop(args[0], None)
+            return None
+        if cmd in ("next", "end"):
+            err = self._overlay_commit(path)
+            self.entry, self.work = None, None
+            if cmd == "end":
+                self.table = None
+            return err
+        if cmd == "abort":
+            self.entry, self.work = None, None
+            return None
+        if cmd == "show":
+            return "\n".join(f"        set {k} {v if isinstance(v, str) else ' '.join(v)}"
+                             for k, v in self.work.items())
+        return self._fail()
+
+    def _failif(self, err):
+        return self._fail(err) if err else None
+
+    @staticmethod
+    def _one(v):
+        return v if isinstance(v, str) else " ".join(v)
+
+    def _overlay_commit(self, path):
+        e, w, one = self.entry, self.work, self._one
+        try:
+            if path == "router srv6-policy":
+                if "destination" in w:
+                    if (err := _base.srv6_policy_dest_set(self.device, e, one(w["destination"]))):
+                        return self._fail(err)
+                else:
+                    _base.srv6_pol(self.device, e, create=True)
+                if "segment-list" in w:
+                    if (err := _base.srv6_policy_seglist_set(self.device, e, one(w["segment-list"]))):
+                        return self._fail(err)
+                return None
+            if path == "system sdwan-policy":
+                if "match" in w:
+                    _base.sdwan_match_set(self.device, e, one(w["match"]))
+                else:
+                    _base.sdwan_pol(self.device, e, create=True)
+                return None
+            if path == "system sdwan-path":
+                pol, nh = one(w.get("policy", "")), one(w.get("nexthop", ""))
+                if not pol or not nh:
+                    return self._fail("entry not found in datasource")
+                kw = {}
+                if "transport" in w:
+                    kw["label"] = one(w["transport"])
+                if "sla-loss" in w:
+                    kw["sla_loss"] = float(one(w["sla-loss"]))
+                if "sla-latency" in w:
+                    kw["sla_latency"] = float(one(w["sla-latency"]))
+                if "loss" in w:
+                    kw["loss"] = float(one(w["loss"]))
+                if "latency" in w:
+                    kw["latency"] = float(one(w["latency"]))
+                return self._failif(_base.sdwan_path_set(self.device, pol, nh, **kw))
+            if path == "router bfd-neighbor":
+                tx = one(w["min-tx"]) if "min-tx" in w else None
+                rx = one(w["min-rx"]) if "min-rx" in w else None
+                mult = one(w["multiplier"]) if "multiplier" in w else None
+                return self._failif(_base.bfd_neighbor_set(self.device, e, tx, rx, mult))
+        except (ValueError, IndexError):
+            return self._fail("value parse error")
+        return None
+
+    def _overlay_delete(self, path, key):
+        if path == "router srv6-policy":
+            _base.srv6_policy_del(self.device, key)
+        elif path == "system sdwan-policy":
+            _base.sdwan_policy_del(self.device, key)
+        elif path == "system sdwan-path":
+            for pol in self.device.sdwan:        # key is a next hop
+                pol["paths"] = [p for p in pol.get("paths", []) if p.get("nexthop") != key]
+        elif path == "router bfd-neighbor":
+            _base.bfd_neighbor_set(self.device, key, negate=True)
+
+    def _show_overlay(self, path):
+        d = self.device
+        if path == "router srv6":
+            out = ["config router srv6"]
+            if d.srv6_locator is not None:
+                out.append(f"    set locator {d.srv6_locator}")
+            out.append("end")
+            return "\n".join(out)
+        if path == "router srv6-policy":
+            out = ["config router srv6-policy"]
+            for pol in d.srv6_policies.values():
+                out.append(f'    edit "{pol.name}"')
+                out.append(f"        set destination {pol.dst}")
+                if pol.sids:
+                    out.append("        set segment-list \"" + " ".join(str(x) for x in pol.sids) + "\"")
+                out.append("    next")
+            out.append("end")
+            return "\n".join(out)
+        if path == "system sdwan-policy":
+            out = ["config system sdwan-policy"]
+            for pol in d.sdwan:
+                out.append(f'    edit "{pol["name"]}"')
+                out.append(f"        set match {pol.get('match', '0.0.0.0/0')}")
+                out.append("    next")
+            out.append("end")
+            return "\n".join(out)
+        if path == "system sdwan-path":
+            out = ["config system sdwan-path"]
+            for pol in d.sdwan:
+                for p in pol.get("paths", []):
+                    out.append(f'    edit "{p["nexthop"]}"')
+                    out.append(f'        set policy "{pol["name"]}"')
+                    out.append(f"        set nexthop {p['nexthop']}")
+                    if p.get("label"):
+                        out.append(f"        set transport {p['label']}")
+                    sloss, slat = float(p.get("sla_loss", 100.0)), float(p.get("sla_latency", 1e9))
+                    if sloss < 100.0:
+                        out.append(f"        set sla-loss {sloss:g}")
+                    if slat < 1e9:
+                        out.append(f"        set sla-latency {int(slat)}")
+                    loss, lat = float(p.get("loss", 0)), float(p.get("latency", 0))
+                    if loss:
+                        out.append(f"        set loss {loss:g}")
+                    if lat:
+                        out.append(f"        set latency {int(lat)}")
+                    out.append("    next")
+            out.append("end")
+            return "\n".join(out)
+        if path == "router bfd-neighbor":
+            out = ["config router bfd-neighbor"]
+            for ip, b in d.bfd.items():
+                out.append(f'    edit "{ip}"')
+                out.append(f"        set min-tx {int(b.get('min_tx', 300))}")
+                out.append(f"        set min-rx {int(b.get('min_rx', 300))}")
+                out.append(f"        set multiplier {int(b.get('multiplier', 3))}")
+                out.append("    next")
+            out.append("end")
+            return "\n".join(out)
+        return self._fail()
+
+    def _overlay_nonempty(self, path):
+        d = self.device
+        return {"router srv6": d.srv6_locator is not None,
+                "router srv6-policy": bool(d.srv6_policies),
+                "system sdwan-policy": bool(d.sdwan),
+                "system sdwan-path": any(p.get("paths") for p in d.sdwan),
+                "router bfd-neighbor": bool(d.bfd)}.get(path, False)
+
     # -- apply to the device -----------------------------------------------------------------------
     def _apply(self):
         from ..security.nat import NatConfig, NatRule
@@ -294,7 +484,11 @@ class FortiSession(CliSession):
     # -- show / get / execute ---------------------------------------------------------------------
     def show(self, path):
         if not path:
-            return "\n".join(self.show(t) for t in TABLES)
+            blocks = [self.show(t) for t in TABLES]
+            blocks += [self._show_overlay(t) for t in OVERLAY_TABLES if self._overlay_nonempty(t)]
+            return "\n".join(blocks)
+        if path in OVERLAY_TABLES:
+            return self._show_overlay(path)
         if path not in TABLES:
             return self._fail()
         if path == "system global":

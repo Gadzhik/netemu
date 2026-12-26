@@ -90,6 +90,8 @@ class Router(IpStack, Ip6Stack, Device):
         self.policies: dict[str, dict] = {}       # Junos policy-options (export to OSPF)
         from ..routing.fhrp import Fhrp
         self.fhrp = Fhrp(self)                      # HSRP / VRRP groups
+        from ..routing.bfd import Bfd
+        self.bfd_proto = Bfd(self)                  # real BFD control packets (session state machine)
         self.v6igp: dict = {}                       # "ospf6" / "ripng" -> V6Igp
         from ..services.dhcp6 import Dhcp6Server
         self.dhcp6 = Dhcp6Server(self)
@@ -318,6 +320,7 @@ class Router(IpStack, Ip6Stack, Device):
         self.sdwan = []
         self._sdwan_active = {}
         self.bfd = {}
+        self.bfd_proto.reset()
         self.disable_ospf()
         self.disable_bgp()
         self.disable_rip()
@@ -581,6 +584,7 @@ class Router(IpStack, Ip6Stack, Device):
         return self.ospf is not None and self.ospf.running and ip == ALL_SPF_ROUTERS
 
     def deliver_protocol(self, pkt, port) -> None:
+        from ..routing.bfd import BFD_ECHO_PORT, BFD_PORT
         from ..routing.fhrp import HSRP_PORT, PROTO_VRRP
         from ..tunnel import tunnel_receive
         if tunnel_receive(self, pkt):
@@ -596,6 +600,10 @@ class Router(IpStack, Ip6Stack, Device):
         elif pkt.protocol == PROTO_TCP and isinstance(pkt.payload, TcpSegment) and self.bgp is not None \
                 and 179 in (pkt.payload.sport, pkt.payload.dport):
             self.bgp.receive(pkt, port)
+        elif isinstance(pkt.payload, UdpDatagram) and pkt.payload.dport == BFD_PORT:
+            self.bfd_proto.receive(pkt, port)
+        elif isinstance(pkt.payload, UdpDatagram) and pkt.payload.dport == BFD_ECHO_PORT:
+            self.bfd_proto.echo_receive(pkt, port)
         elif isinstance(pkt.payload, UdpDatagram) and pkt.payload.dport == 520:
             if self.rip is not None:
                 self.rip.receive(pkt, port)
@@ -656,6 +664,8 @@ class Router(IpStack, Ip6Stack, Device):
             super().link_state_changed(sub)
         if getattr(self, "fhrp", None) is not None and self.fhrp.groups:
             self.engine.schedule(0.0, self.fhrp.tick)
+        if getattr(self, "bfd_proto", None) is not None and self.bfd:
+            self.bfd_proto._arm()
         for proc in getattr(self, "v6igp", {}).values():
             proc.kick()
             if not port.is_up:
@@ -843,14 +853,19 @@ class Router(IpStack, Ip6Stack, Device):
         return None
 
     def _bfd_up(self, ip) -> bool:
-        """BFD liveness toward a next hop (computed, not signalled): our on-link
-        interface is up AND the neighbor interface that owns *ip* is up in the
-        topology.  Unlike plain link state this also catches a far-end failure
-        reached through an intermediate switch."""
+        """BFD liveness toward a next hop.  When a real BFD session is running
+        (the far end also runs BFD, so control packets are flowing) the verdict
+        is the session state driven by those packets and the detection timer.
+        Otherwise it falls back to computed liveness: our on-link interface is up
+        AND the neighbor interface that owns *ip* is up in the topology — which
+        also catches a far-end failure reached through an intermediate switch."""
         try:
             a = ip if isinstance(ip, IPv4Address) else IPv4Address(str(ip))
         except (ValueError, TypeError):
             return False
+        verdict = self.bfd_proto.up(a)
+        if verdict is not None:
+            return verdict
         if self._connected_port_for(a) is None:
             return False
         topo = getattr(self.engine, "topology", None)
@@ -1011,7 +1026,8 @@ class Router(IpStack, Ip6Stack, Device):
             import copy as _copy
             cfg["sdwan"] = _copy.deepcopy(self.sdwan)
         if self.bfd:
-            cfg["bfd"] = {k: dict(v) for k, v in self.bfd.items()}
+            import copy as _copy
+            cfg["bfd"] = {k: _copy.deepcopy(v) for k, v in self.bfd.items()}
         if self.policies:
             cfg["policies"] = {k: dict(v) for k, v in self.policies.items()}
         if self.acls:
@@ -1071,9 +1087,19 @@ class Router(IpStack, Ip6Stack, Device):
                                  for q in p.get("paths", [])]}
                       for p in cfg.get("sdwan", [])]
         self._sdwan_active = {}
-        self.bfd = {str(k): {"min_tx": int(v.get("min_tx", 300)), "min_rx": int(v.get("min_rx", 300)),
-                             "multiplier": int(v.get("multiplier", 3))}
-                    for k, v in (cfg.get("bfd") or {}).items()}
+        self.bfd = {}
+        for k, v in (cfg.get("bfd") or {}).items():
+            entry = {"min_tx": int(v.get("min_tx", 300)), "min_rx": int(v.get("min_rx", 300)),
+                     "multiplier": int(v.get("multiplier", 3))}
+            if v.get("echo"):
+                entry["echo"] = True
+            if v.get("auth"):
+                entry["auth"] = {"type": str(v["auth"].get("type", "simple")),
+                                 "keyid": int(v["auth"].get("keyid", 1)),
+                                 "key": str(v["auth"].get("key", ""))}
+            self.bfd[str(k)] = entry
+        self.bfd_proto.reset()
+        self.bfd_proto._arm()
         self.policies = {k: dict(v) for k, v in cfg.get("policies", {}).items()}
         from ..security.acl import Acl, AclRule
         from ..security.nat import NatConfig

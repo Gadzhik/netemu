@@ -282,6 +282,8 @@ The "LAN attacker" device (palette group Attacks) runs data-link attacks with re
 
 **Tools → QoS queues** (`Ctrl+Shift+Q`) visualises the QoS policies in effect. Pick a device and the panel lists every interface that has a service-policy, with each traffic class and its live counters: packets passed, packets dropped, bytes, and a bar showing the drop rate (queue congestion) coloured green/orange/red. It reads the same `service-policy`/`traffic-policy` bindings you configure in any vendor's CLI.
 
+A class can **shape** instead of police: `shape average <bits-per-second>` (Cisco, under `policy-map`/`class`) buffers packets and releases them at the rate rather than dropping them, up to a finite buffer (after which the tail is dropped). The last column, **Shaper queue**, is a live gauge of that buffer — run the simulation and watch it fill as a burst arrives and drain at the shaped rate; shaped packets are delayed, not lost, so they still reach the far end (later).
+
 ## SD-WAN and SRv6
 
 **Tools → SD-WAN and SRv6** (`Ctrl+Shift+G`) adds two policy-driven forwarding tools per router. **SD-WAN** steers a destination prefix across several WAN uplinks and fails over to the next path when a path's measured loss or latency breaks its SLA. **SRv6** sends IPv6 traffic through an explicit list of segment IDs (waypoint End SIDs) carried in the packet. Theory: [SD-WAN and SRv6](sdwan.md).

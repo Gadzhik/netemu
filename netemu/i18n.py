@@ -879,6 +879,7 @@ EN: dict[str, str] = {
     "Пропущено": "Passed",
     "Отброшено": "Dropped",
     "Потери": "Loss",
+    "Очередь шейпера": "Shaper queue",
     "на входе": "inbound",
     "на выходе": "outbound",
     "Полоса показывает долю отброшенных пакетов класса (перегрузка очереди).":
@@ -897,7 +898,15 @@ EN: dict[str, str] = {
     "Выученные удалённые MAC (flood-and-learn):": "Learned remote MACs (flood-and-learn):",
     "Удалённый VTEP": "Remote VTEP",
     "Неверный IP-адрес.": "Invalid IP address.",
+    "Неверный MAC-адрес.": "Invalid MAC address.",
     "EVPN (анонс MAC/IP, подавление ARP)": "EVPN (MAC/IP advertisement, ARP suppression)",
+    "Распределённый anycast-шлюз (IRB между VNI)": "Distributed anycast gateway (inter-VNI IRB)",
+    "MAC шлюза:": "Gateway MAC:",
+    "Адрес шлюза:": "Gateway address:",
+    "Anycast-шлюз": "Anycast GW",
+    "Маршруты EVPN (тип-3 BUM-членство, тип-5 IP-префикс):":
+        "EVPN routes (type-3 BUM membership, type-5 IP prefix):",
+    "VNI / префикс": "VNI / prefix",
     # -- sd-wan / srv6 panel -----------------------------------------------------------------
     "SD-WAN и SRv6": "SD-WAN and SRv6",
     "SD-WAN: выбор пути по политике и SLA": "SD-WAN: policy- and SLA-based path selection",

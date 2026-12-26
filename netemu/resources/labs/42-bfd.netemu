@@ -1,0 +1,270 @@
+{
+ "format": "netemu",
+ "version": 1,
+ "devices": [
+  {
+   "id": "73067f118586",
+   "model": "cisco-2911",
+   "name": "R1",
+   "x": 180,
+   "y": 220,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "10.0.12.1/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": []
+   },
+   "startup": null
+  },
+  {
+   "id": "51da2f983619",
+   "model": "cisco-2960",
+   "name": "SW1",
+   "x": 420,
+   "y": 220,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Switch",
+    "interfaces": {
+     "FastEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/3": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/4": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/5": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/6": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/7": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/8": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/9": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/10": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/11": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/12": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/13": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/14": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/15": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/16": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/17": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/18": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/19": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/20": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/21": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/22": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/23": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "FastEthernet0/24": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": true,
+      "ip": null,
+      "description": ""
+     }
+    }
+   },
+   "startup": null
+  },
+  {
+   "id": "788f7deab6f5",
+   "model": "cisco-2911",
+   "name": "R2",
+   "x": 660,
+   "y": 220,
+   "powered": true,
+   "location": "",
+   "pps_limit": null,
+   "config": {
+    "hostname": "Router",
+    "interfaces": {
+     "GigabitEthernet0/0": {
+      "admin_up": true,
+      "ip": "10.0.12.2/24",
+      "description": ""
+     },
+     "GigabitEthernet0/1": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     },
+     "GigabitEthernet0/2": {
+      "admin_up": false,
+      "ip": null,
+      "description": ""
+     }
+    },
+    "static_routes": [],
+    "bfd": {
+     "10.0.12.1": {
+      "min_tx": 300,
+      "min_rx": 300,
+      "multiplier": 3,
+      "auth": {
+       "type": "md5",
+       "key": "netemu123",
+       "keyid": 1
+      }
+     }
+    }
+   },
+   "startup": null
+  }
+ ],
+ "links": [
+  {
+   "a": [
+    "73067f118586",
+    "GigabitEthernet0/0"
+   ],
+   "b": [
+    "51da2f983619",
+    "FastEthernet0/1"
+   ]
+  },
+  {
+   "a": [
+    "788f7deab6f5",
+    "GigabitEthernet0/0"
+   ],
+   "b": [
+    "51da2f983619",
+    "FastEthernet0/2"
+   ]
+  }
+ ],
+ "lab": {
+  "title": "BFD: аутентифицированная сессия",
+  "text": "**BFD с аутентификацией.** R1 и R2 соединены через коммутатор SW1 в сети `10.0.12.0/24`. Между ними должна подниматься сессия **BFD** — быстрый детектор отказа соседа, который работает, даже когда коммутатор держит локальный порт поднятым при отказе дальнего конца.\n\nR2 уже настроен: у него есть BFD-сосед `10.0.12.1` с аутентификацией (MD5, ключ `netemu123`, key-id 1). Но сессия не поднимается — R1 ещё ничего не отвечает. BFD требует настройки на **обоих** концах, а ключи аутентификации должны совпадать.\n\n1. На **R1** создайте BFD-соседа к `10.0.12.2` с тем же ключом: `bfd neighbor 10.0.12.2 authentication md5 key netemu123 key-id 1`.\n2. Убедитесь, что пошли настоящие управляющие пакеты BFD (UDP 3784) и сессия прошла путь Down → Init → Up: `show bfd neighbors` должен показать состояние `Up`.\n3. По желанию включите эхо-режим (`bfd neighbor 10.0.12.2 echo`) — пакеты заворачиваются через плоскость данных соседа и видны в режиме симуляции.\n\nЧто произойдёт, если ключ на R1 не совпадёт с ключом на R2?",
+  "checks": [
+   "bfd R1 10.0.12.2 | Аутентифицированная сессия BFD с R2 поднялась (Up)"
+  ],
+  "translations": {
+   "en": {
+    "title": "BFD: an authenticated session",
+    "text": "**BFD with authentication.** R1 and R2 are joined through switch SW1 on `10.0.12.0/24`. A **BFD** session should come up between them — the fast neighbour-failure detector that works even when the switch keeps the local port up after the far end fails.\n\nR2 is already configured: it has a BFD neighbour `10.0.12.1` with authentication (MD5, key `netemu123`, key-id 1). But the session will not come up — R1 is not answering yet. BFD must be configured on **both** ends, and the authentication keys must match.\n\n1. On **R1** create a BFD neighbour to `10.0.12.2` with the same key: `bfd neighbor 10.0.12.2 authentication md5 key netemu123 key-id 1`.\n2. Confirm that real BFD control packets (UDP 3784) now flow and the session walked Down -> Init -> Up: `show bfd neighbors` should show state `Up`.\n3. Optionally turn on echo mode (`bfd neighbor 10.0.12.2 echo`) -- the packets loop through the peer's data plane and are visible in simulation mode.\n\nWhat happens if R1's key does not match R2's?",
+    "checks": [
+     "The authenticated BFD session to R2 came up (Up)"
+    ]
+   }
+  },
+  "solution": "BFD настраивается на обоих концах; ключи аутентификации (MD5 netemu123/key-id 1) должны совпадать, иначе пакеты отбрасываются и сессия не поднимается.",
+  "script": {
+   "R1": "enable\nconfigure terminal\nbfd neighbor 10.0.12.2 authentication md5 key netemu123 key-id 1\nend"
+  }
+ }
+}

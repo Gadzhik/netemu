@@ -1219,6 +1219,26 @@ def test_vxlan_panel_configures_overlay(win):
     assert panel.table.rowCount() == 1
 
 
+def test_vxlan_panel_configures_anycast_gateway(win):
+    from PySide6.QtCore import QPointF
+    from netemu.core.addresses import IPv4Address, MacAddress
+    sw = win.view.add_device("cisco-2960", QPointF(0, 0))
+    sw.add_vlan(10)
+    sw.vtep_src = IPv4Address("10.0.0.1")
+    sw.vxlan = {5000: {"vlan": 10, "peers": []}}
+    panel = win.show_vxlan()
+    panel.sw.setCurrentText(sw.name)
+    panel.gwmac.setText("0000.0c9f.f001")
+    panel._set_gwmac()
+    panel.gwvlan.setValue(10)
+    panel.gwaddr.setText("192.168.10.1/24")
+    panel._add_gw()
+    assert sw.anycast_gw == {10: "192.168.10.1/24"}
+    assert sw.svi_for_vlan(10).mac == MacAddress.parse("0000.0c9f.f001")
+    panel._fill_table()
+    assert panel.table.item(0, 2).text() == "192.168.10.1/24"      # Anycast GW column
+
+
 # -- qos panel -----------------------------------------------------------------
 def test_qos_panel_shows_classes_and_counters(win):
     from PySide6.QtCore import QPointF
